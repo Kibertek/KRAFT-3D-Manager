@@ -1,6 +1,5 @@
 import secrets
 
-import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
