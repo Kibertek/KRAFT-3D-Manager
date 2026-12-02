@@ -41,7 +41,7 @@ export type Order = {
 
 export type OrderDetail = Order & { items: OrderItem[] };
 
-export type ProductionEmployee = { id: number; display_name: string };
+export type ProductionEmployee = { id: number; display_name: string };\n\nexport type ProductionResponsibleHistory = { id: number; production_job_id: number; previous_user_id: number | null; new_user_id: number | null; changed_by: number | null; reason: string | null; changed_at: string };
 
 export type ProductionJob = {
   id: number;
@@ -119,7 +119,7 @@ export const ordersApi = {
   productionEmployees: (token: string) => request<ProductionEmployee[]>("/production/employees", {}, token),
   productionJob: (token: string, orderId: number) =>
     request<ProductionJob>(`/production/orders/${orderId}/job`, {}, token),
-  createProductionJob: (token: string, orderId: number, payload: { notes?: string; responsible_user_id?: number | null }) =>
+  updateProductionJob: (token: string, jobId: number, payload: { status?: string; responsible_user_id?: number | null; reason?: string }) =>\n    request<ProductionJob>(`/production/jobs/${jobId}`, { method: "PATCH", body: JSON.stringify(payload) }, token),\n  productionResponsibleHistory: (token: string, jobId: number) =>\n    request<ProductionResponsibleHistory[]>(`/production/jobs/${jobId}/responsible-history`, {}, token),\n  createProductionJob: (token: string, orderId: number, payload: { notes?: string; responsible_user_id?: number | null }) =>
     request<ProductionJob>(`/production/orders/${orderId}/job`, {
       method: "POST",
       body: JSON.stringify(payload),
