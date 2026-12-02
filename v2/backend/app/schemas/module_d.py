@@ -124,3 +124,4 @@ class QualityControlQueueItem(BaseModel):
     controller_user_id: int | None
     note: str | None
     inspected_at: datetime | None
+    inspected: bool

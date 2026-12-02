@@ -162,11 +162,11 @@ export default function ProductionSessionsPanel({ token, job, items, employees, 
       </div>}
     </div>)}
     <section className="production-quality-control">
-      <div className="production-job-heading"><h3 className="subheading">Контроль качества</h3><span className="panel-tag">{qualityItems.filter((item) => item.controller_user_id === null).length} ОЖИДАЮТ</span></div>
+      <div className="production-job-heading"><h3 className="subheading">Контроль качества</h3><span className="panel-tag">{qualityItems.filter((item) => !item.inspected).length} ОЖИДАЮТ</span></div>
       {qualityItems.length === 0 && <p className="form-hint">Завершённые печатные сессии появятся здесь для отдельной проверки.</p>}
       {qualityItems.map((item) => {
         const draft = qcDrafts[item.session_id] ?? { accepted: item.produced_quantity, rejected: "0", note: "" };
-        const inspected = item.controller_user_id !== null;
+        const inspected = item.inspected;
         return <div className="production-session-card" key={item.session_id}>
           <div className="production-session-title"><strong>{item.product_name} · Сессия #{item.session_id}</strong><span>{inspected ? "Проверена" : "Ожидает проверки"}</span></div>
           <p>Изготовлено: {item.produced_quantity} · Оператор: {employees.find((employee) => employee.id === item.operator_user_id)?.display_name ?? "#" + item.operator_user_id}</p>
@@ -180,7 +180,7 @@ export default function ProductionSessionsPanel({ token, job, items, employees, 
               <label className="field"><span>Брак, шт.</span><input type="number" min="0" step="0.001" value={draft.rejected} onChange={(e) => updateQcDraft(item.session_id, "rejected", e.target.value)} /></label>
               <label className="field"><span>Комментарий</span><input value={draft.note} onChange={(e) => updateQcDraft(item.session_id, "note", e.target.value)} placeholder="Необязательно" /></label>
               {currentUserId === item.operator_user_id && <p className="form-hint">Вы оператор этой сессии. Проверку должен выполнить другой сотрудник.</p>}
-              <button className="secondary-button" type="button" disabled={busy || currentUserId === null || currentUserId === item.operator_user_id || !draft.accepted || !draft.rejected || Number(draft.accepted) < 0 || Number(draft.rejected) < 0 || Number(draft.accepted) + Number(draft.rejected) !== Number(item.produced_quantity)} onClick={() => void inspect(item)}>Сохранить результат проверки</button>
+              <button className="secondary-button" type="button" disabled={busy || currentUserId === null || currentUserId === item.operator_user_id || !draft.accepted || !draft.rejected || Number(draft.accepted) < 0 || Number(draft.rejected) < 0 || Math.abs(Number(draft.accepted) + Number(draft.rejected) - Number(item.produced_quantity)) > 0.0005} onClick={() => void inspect(item)}>Сохранить результат проверки</button>
             </div>
           </>}
         </div>;

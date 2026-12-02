@@ -56,6 +56,7 @@ def list_quality_control_queue(
             "controller_user_id": inspection.controller_user_id if inspection else None,
             "note": inspection.note if inspection else None,
             "inspected_at": inspection.inspected_at if inspection else None,
+            "inspected": inspection is not None,
         }
         for session, batch, inspection in rows
     ]
@@ -101,11 +102,7 @@ def inspect_print_session(
     batch = db.get(ProductionBatch, session.production_batch_id)
     if batch is None:
         raise HTTPException(status_code=404, detail="Production batch not found")
-    job = db.scalar(
-        select(ProductionJob)
-        .where(ProductionJob.id == batch.production_job_id)
-        .with_for_update()
-    )
+    job = db.get(ProductionJob, batch.production_job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Production job not found")
     if job.status in {"completed", "canceled"}:
@@ -120,8 +117,6 @@ def inspect_print_session(
         inspected_at=datetime.now(UTC),
     )
     db.add(inspection)
-    if job.status == "in_production":
-        job.status = "quality_control"
     db.commit()
     db.refresh(inspection)
 
@@ -136,4 +131,5 @@ def inspect_print_session(
         "controller_user_id": inspection.controller_user_id,
         "note": inspection.note,
         "inspected_at": inspection.inspected_at,
+        "inspected": True,
     }

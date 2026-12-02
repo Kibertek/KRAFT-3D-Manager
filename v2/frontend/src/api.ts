@@ -44,7 +44,7 @@ export type OrderDetail = Order & { items: OrderItem[] };
 export type ProductionEmployee = { id: number; display_name: string };
 export type ProductionPrinter = { id: number; name: string; is_active: boolean; created_at: string };
 export type ProductionSession = { id: number; production_batch_id: number; printer_id: number; operator_user_id: number; status: "printing" | "completed" | "failed"; estimated_minutes: number | null; actual_minutes: number | null; produced_quantity: string | null; started_at: string; ended_at: string | null; failure_reason: string | null };
-export type ProductionQualityControlItem = { session_id: number; production_batch_id: number; product_name: string; produced_quantity: string; operator_user_id: number; accepted_quantity: string | null; rejected_quantity: string | null; controller_user_id: number | null; note: string | null; inspected_at: string | null };
+export type ProductionQualityControlItem = { session_id: number; production_batch_id: number; product_name: string; produced_quantity: string; operator_user_id: number; accepted_quantity: string | null; rejected_quantity: string | null; controller_user_id: number | null; note: string | null; inspected_at: string | null; inspected: boolean };
 
 export type ProductionResponsibleHistory = { id: number; production_job_id: number; previous_user_id: number | null; new_user_id: number | null; changed_by: number | null; reason: string | null; changed_at: string };
 
