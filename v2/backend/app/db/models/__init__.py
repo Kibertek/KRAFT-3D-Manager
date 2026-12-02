@@ -23,31 +23,20 @@ from app.db.models.module_b import (
     OrderPayment,
     OrderPaymentRefund,
 )
-from app.db.models.module_d import ProductionJob, ProductionJobResponsibleHistory
+from app.db.models.module_d import (
+    ProductionBatch,
+    ProductionJob,
+    ProductionJobResponsibleHistory,
+    ProductionPrinter,
+    ProductionSession,
+    ProductionSessionMaterial,
+)
 
 __all__ = [
-    "AppSetting",
-    "AuditLog",
-    "Customer",
-    "CustomerAdvance",
-    "CustomerAdvanceAllocation",
-    "CustomerAdvanceRefund",
-    "FileRegistry",
-    "FinanceTransaction",
-    "Order",
-    "OrderItem",
-    "OrderPayment",
-    "OrderPaymentRefund",
-    "Permission",
-    "Product",
-    "ProductCategory",
-    "ProductExternalIdentifier",
-    "ProductFile",
-    "ProductionJob",
-    "ProductionJobResponsibleHistory",
-    "Role",
-    "RolePermission",
-    "User",
-    "UserRole",
+    "AppSetting", "AuditLog", "Customer", "CustomerAdvance", "CustomerAdvanceAllocation",
+    "CustomerAdvanceRefund", "FileRegistry", "FinanceTransaction", "Order", "OrderItem",
+    "OrderPayment", "OrderPaymentRefund", "Permission", "Product", "ProductCategory",
+    "ProductExternalIdentifier", "ProductFile", "ProductionBatch", "ProductionJob",
+    "ProductionJobResponsibleHistory", "ProductionPrinter", "ProductionSession",
+    "ProductionSessionMaterial", "Role", "RolePermission", "User", "UserRole",
 ]
-
