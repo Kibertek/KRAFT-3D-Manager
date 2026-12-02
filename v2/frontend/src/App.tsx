@@ -60,7 +60,8 @@ export default function App() {
     setBusy(true);
     setError("");
     setNotice("");
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     try {
       const created = await authApi.createUser(token, {
         display_name: String(data.get("display_name") ?? "").trim(),
@@ -69,7 +70,7 @@ export default function App() {
         role_code: String(data.get("role_code") ?? "operator"),
       });
       setNotice(`Пользователь ${created.email} создан.`);
-      event.currentTarget.reset();
+      form.reset();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось создать пользователя");
     } finally {
