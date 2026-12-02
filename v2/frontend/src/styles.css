@@ -88,3 +88,32 @@ button:disabled { opacity: .6; cursor: wait; }
 .role-control select:focus { border-color: var(--accent); outline: none; }
 .role-control select:disabled { opacity: .6; }
 @media (max-width: 560px) { .user-row { align-items: flex-start; flex-direction: column; gap: 12px; } .role-control { width: 100%; flex-basis: auto; } }
+
+
+.order-create-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+.order-create-form .primary-button { align-self: end; }
+.orders-layout { display: grid; grid-template-columns: minmax(220px, .75fr) minmax(0, 1.25fr); gap: 22px; margin-top: 22px; }
+.orders-list { display: grid; align-content: start; gap: 8px; }
+.order-list-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #1b1e26; color: #f3f4f6; text-align: left; }
+.order-list-item:hover, .order-list-item.active { border-color: var(--accent); background: #22232a; }
+.order-list-item > span, .order-list-item small { display: block; }
+.order-list-item strong { font-size: 12px; }
+.order-list-item small { margin-top: 6px; color: var(--muted); font-size: 10px; }
+.order-list-item b { white-space: nowrap; font-size: 12px; }
+.order-detail { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: #14161c; }
+.order-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.order-detail-heading .eyebrow { margin-bottom: 6px; }
+.order-detail-heading h3 { margin: 0; font-size: 20px; }
+.order-detail-heading > strong { font-size: 18px; }
+.order-items { margin-top: 18px; border-top: 1px solid var(--line); }
+.order-item, .payment-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.order-item span, .payment-row span, .order-item small, .payment-row small { display: block; }
+.order-item small, .payment-row small { margin-top: 5px; color: var(--muted); font-size: 10px; }
+.order-item b, .payment-row b { white-space: nowrap; }
+.payment-status { color: var(--muted); font-size: 12px; }
+.payment-status strong { color: #f3f4f6; }
+.subheading { margin: 22px 0 8px; font-size: 15px; }
+.payment-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.payment-form .primary-button { align-self: end; }
+@media (max-width: 800px) { .orders-layout { grid-template-columns: 1fr; } .order-create-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .order-create-form, .payment-form { grid-template-columns: 1fr; } .order-detail { padding: 14px; } }
