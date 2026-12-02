@@ -447,7 +447,7 @@ export default function App() {
                 <button className="text-button remove-line" type="button" disabled={draftLines.length === 1} onClick={() => setDraftLines((current) => current.filter((item) => item.id !== line.id))} aria-label="Удалить позицию">Удалить</button>
                 <div className="draft-line-total">Сумма позиции: {(Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.price) || 0)).toLocaleString("ru-RU", { style: "currency", currency: "RUB" })}</div>
               </div>)}
-              <div className="order-total"><span>Итого по заказу</span><strong>{draftLines.reduce((sum, line) => sum + Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.price) || 0), 0).toLocaleString("ru-RU", { style: "currency", currency: "RUB" })}</strong>
+              <div className="order-total"><span>Итого по заказу</span><strong>{draftLines.reduce((sum, line) => sum + Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.price) || 0), 0).toLocaleString("ru-RU", { style: "currency", currency: "RUB" })}</strong></div>
             </div>
             <button className="primary-button" type="submit" disabled={orderBusy}>Создать заказ</button>
           </form>
