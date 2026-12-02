@@ -338,7 +338,11 @@ export default function App() {
   }
 
   const normalizedOrderSearch = orderSearch.trim().toLocaleLowerCase("ru-RU");
-  const visibleOrders = orders.filter((order) => [order.order_number, order.status, order.payment_status, order.notes ?? ""].some((value) => value.toLocaleLowerCase("ru-RU").includes(normalizedOrderSearch)));
+  const visibleOrders = orders.filter((order) => {
+    const customerName = customers.find((customer) => customer.id === order.customer_id)?.name ?? "";
+    return [order.order_number, orderStatusLabel(order.status), paymentStatusLabel(order.payment_status), customerName, order.notes ?? ""]
+      .some((value) => value.toLocaleLowerCase("ru-RU").includes(normalizedOrderSearch));
+  });
 
   if (!user) {
     return (
@@ -459,7 +463,7 @@ export default function App() {
             <div className="orders-list">
               <input className="orders-search" type="search" value={orderSearch} onChange={(event) => setOrderSearch(event.target.value)} placeholder="Поиск по номеру, статусу или комментарию" aria-label="Поиск заказов" />
               {visibleOrders.length ? visibleOrders.map((order) => <button className={`order-list-item ${selectedOrder?.id === order.id ? "active" : ""}`} type="button" key={order.id} onClick={() => void openOrder(order.id)}>
-                <span><strong>{order.order_number}</strong><small>{order.status} · {order.payment_status}</small></span><b>{formatMoney(order.total_amount)}</b>
+                <span><strong>{order.order_number}</strong><small>{orderStatusLabel(order.status)} · {paymentStatusLabel(order.payment_status)}</small>{customers.find((customer) => customer.id === order.customer_id)?.name && <small>{customers.find((customer) => customer.id === order.customer_id)?.name}</small>}</span><b>{formatMoney(order.total_amount)}</b>
               </button>) : <p className="form-hint">{orders.length ? "По запросу ничего не найдено." : "Заказов пока нет."}</p>}
             </div>
             <div className="order-detail">
@@ -568,6 +572,22 @@ function productionStatusLabel(status: string) {
     quality_control: "Контроль качества",
     completed: "Завершено",
     canceled: "Отменено",
+  };
+  return labels[status] ?? status;
+}
+
+function orderStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    draft: "Черновик",
+    new: "Новый",
+    accepted_for_work: "Принят в работу",
+    waiting_for_production: "Ожидает производства",
+    in_production: "В производстве",
+    ready_for_pickup: "Готов к выдаче",
+    partially_issued: "Выдан частично",
+    completed: "Завершён",
+    canceled: "Отменён",
+    archived: "В архиве",
   };
   return labels[status] ?? status;
 }
