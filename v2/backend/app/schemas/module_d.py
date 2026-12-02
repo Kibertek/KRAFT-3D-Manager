@@ -23,3 +23,8 @@ class ProductionJobResponse(BaseModel):
     notes: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class ProductionEmployeeResponse(BaseModel):
+    id: int
+    display_name: str
