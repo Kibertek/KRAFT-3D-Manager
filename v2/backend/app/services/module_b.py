@@ -146,13 +146,14 @@ def refund_order_payment(
         )
         db.add(refund)
         payment.refunded_amount += amount
+        db.flush()
         db.add(
             FinanceTransaction(
                 direction="expense",
                 amount=amount,
                 category="order_payment_refund",
                 source_type="order_payment_refund",
-                source_id=str(refund.id or payment.id),
+                source_id=str(refund.id),
                 description=reason.strip(),
                 created_by=refunded_by,
             )
