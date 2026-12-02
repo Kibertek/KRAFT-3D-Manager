@@ -2,7 +2,12 @@ from decimal import Decimal
 
 import pytest
 
-from app.services.module_b import net_order_funds, payment_status, payment_summary_values, record_order_payment
+from app.services.module_b import (
+    net_order_funds,
+    payment_status,
+    payment_summary_values,
+    record_order_payment,
+)
 
 
 @pytest.mark.parametrize(
