@@ -157,6 +157,11 @@ export const ordersApi = {
     }, token),
   list: (token: string) => request<Order[]>("/module-b/orders?limit=100", {}, token),
   get: (token: string, orderId: number) => request<OrderDetail>(`/module-b/orders/${orderId}`, {}, token),
+  update: (token: string, orderId: number, payload: { customer_id: number | null; status: string; notes: string | null }) =>
+    request<OrderDetail>(`/module-b/orders/${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }, token),
   create: (token: string, payload: {
     order_number: string;
     customer_id?: number | null;
