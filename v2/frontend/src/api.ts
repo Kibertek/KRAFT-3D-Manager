@@ -8,6 +8,8 @@ export type User = {
   role_codes: string[];
 };
 
+export type Customer = { id: number; name: string; phone: string | null; email: string | null; is_active: boolean };
+
 export type OrderItem = {
   id: number;
   order_id: number;
@@ -96,10 +98,12 @@ export const authApi = {
 };
 
 export const ordersApi = {
+  customers: (token: string) => request<Customer[]>("/module-b/customers", {}, token),
   list: (token: string) => request<Order[]>("/module-b/orders?limit=100", {}, token),
   get: (token: string, orderId: number) => request<OrderDetail>(`/module-b/orders/${orderId}`, {}, token),
   create: (token: string, payload: {
     order_number: string;
+    customer_id?: number | null;
     status: "draft" | "new";
     notes?: string;
     items: { name_snapshot: string; quantity: string; unit_price: string; unit_snapshot: string }[];
