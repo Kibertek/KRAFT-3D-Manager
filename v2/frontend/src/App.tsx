@@ -572,7 +572,7 @@ export default function App() {
                     <label className="field"><span>Кол-во</span><input type="number" min="0.001" step="0.001" value={line.quantity} onChange={(event) => updateDraftLine(line.id, "quantity", event.target.value)} required /></label>
                     <label className="field"><span>Цена, ₽</span><input type="number" min="0" step="0.01" value={line.price} onChange={(event) => updateDraftLine(line.id, "price", event.target.value)} required /></label>
                     <label className="field"><span>Ед.</span><input value={line.unit} onChange={(event) => updateDraftLine(line.id, "unit", event.target.value)} required maxLength={24} /></label>
-                    <button className="text-button remove-line" type="button" disabled={orderBusy || draftLines.length === 1 || Boolean(line.itemId && selectedOrder.items.some((item) => item.id === line.itemId && productionJob))} onClick={() => setDraftLines((current) => current.filter((item) => item.id !== line.id))} aria-label="Удалить позицию">Удалить</button>
+                    <button className="text-button remove-line" type="button" disabled={orderBusy || draftLines.length === 1} onClick={() => setDraftLines((current) => current.filter((item) => item.id !== line.id))} aria-label="Удалить позицию">Удалить</button>
                     <div className="draft-line-total">Сумма: {formatMoney((Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.price) || 0)).toFixed(2))}</div>
                   </div>)}
                   <div className="order-total"><span>Итого по заказу</span><strong>{formatMoney(draftLines.reduce((sum, line) => sum + Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.price) || 0), 0).toFixed(2))}</strong></div>
