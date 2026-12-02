@@ -5,7 +5,11 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.main import app
-from app.schemas.module_d import ProductionSessionFail, ProductionSessionFinish, SessionMaterialInput
+from app.schemas.module_d import (
+    ProductionSessionFail,
+    ProductionSessionFinish,
+    SessionMaterialInput,
+)
 
 client = TestClient(app)
 
@@ -24,7 +28,7 @@ def test_session_finish_requires_positive_time_and_material() -> None:
             {"material_name": "PETG", "consumed_grams": "1.5"}
         ])
     with pytest.raises(ValidationError):
-        SessionMaterialInput(material_name="PETG", consumed_grams=Decimal("0"))
+        SessionMaterialInput(material_name="PETG", consumed_grams=Decimal(0))
 
 
 def test_failed_session_can_record_actual_time_and_material() -> None:
