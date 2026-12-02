@@ -128,7 +128,7 @@ def test_admin_user_management_flow() -> None:
     assert promoted.json()["role_codes"] == ["admin"]
 
     demoted_original = client.put(
-        "/api/v1/auth/users/1/role",
+        f"/api/v1/auth/users/{admin_id}/role",
         headers=admin_headers,
         json={"role_code": "operator"},
     )
