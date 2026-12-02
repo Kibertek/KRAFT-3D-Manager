@@ -134,9 +134,14 @@ def refund_order_payment(
         )
         if payment is None:
             raise ValueError("Payment not found")
-        available = payment.amount - payment.refunded_amount
+        advance_from_payment = db.scalar(
+            select(func.coalesce(func.sum(CustomerAdvance.original_amount), ZERO)).where(
+                CustomerAdvance.source_order_payment_id == payment.id
+            )
+        ) or ZERO
+        available = payment.amount - payment.refunded_amount - advance_from_payment
         if amount > available:
-            raise ValueError("Refund exceeds the unrefunded payment amount")
+            raise ValueError("Refund exceeds the order-applied portion of the payment")
 
         refund = OrderPaymentRefund(
             order_payment_id=payment.id,
@@ -164,7 +169,7 @@ def refund_order_payment(
             net_received = _net_received(db, order.id)
             order.payment_status = (
                 "refunded"
-                if net_received <= ZERO and payment.refunded_amount == payment.amount
+                if net_received <= ZERO and payment.refunded_amount > ZERO
                 else payment_status(order.total_amount, net_received)
             )
         db.commit()
@@ -279,9 +284,14 @@ def _net_received(db: Session, order_id: int) -> Decimal:
             )
         ).where(OrderPayment.order_id == order_id)
     ) or ZERO
+    advances = db.scalar(
+        select(func.coalesce(func.sum(CustomerAdvance.original_amount), ZERO))
+        .join(OrderPayment, CustomerAdvance.source_order_payment_id == OrderPayment.id)
+        .where(OrderPayment.order_id == order_id)
+    ) or ZERO
     allocations = db.scalar(
         select(func.coalesce(func.sum(CustomerAdvanceAllocation.amount), ZERO)).where(
             CustomerAdvanceAllocation.order_id == order_id
         )
     ) or ZERO
-    return payments + allocations
+    return payments - advances + allocations
