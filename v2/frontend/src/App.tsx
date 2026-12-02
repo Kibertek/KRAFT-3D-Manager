@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { authApi, ordersApi, type Customer, type Order, type OrderDetail, type OrderPayment, type CustomerAdvance, type ProductionEmployee, type ProductionJob, type ProductionResponsibleHistory, type User } from "./api";
 import ProductionSessionsPanel from "./ProductionSessionsPanel";
+import CatalogPanel from "./CatalogPanel";
 
 type AuthMode = "login" | "bootstrap";
 
@@ -358,6 +359,7 @@ export default function App() {
               <Field label="Пароль" name="password" type="password" placeholder="Не менее 12 символов" minLength={mode === "bootstrap" ? 12 : 1} required />
               {mode === "bootstrap" && <Field label="Токен первичной настройки" name="bootstrap_token" type="password" placeholder="Токен из серверной конфигурации" minLength={24} required />}
               {error && <div className="message error" role="alert">{error}</div>}
+        <CatalogPanel token={token} onCustomersChanged={async () => { setCustomers(await ordersApi.customers(token)); }} />
               {notice && <div className="message success" role="status">{notice}</div>}
               <button className="primary-button" type="submit" disabled={busy}>
                 {busy ? "Подождите…" : mode === "login" ? "Войти" : "Создать администратора"}
