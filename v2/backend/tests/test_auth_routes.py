@@ -25,6 +25,28 @@ def test_admin_role_update_requires_authentication() -> None:
     assert response.status_code == 401
 
 
+def test_module_b_order_list_requires_authentication() -> None:
+    response = client.get("/api/v1/module-b/orders")
+    assert response.status_code == 401
+
+
+def test_module_b_order_create_requires_authentication() -> None:
+    response = client.post(
+        "/api/v1/module-b/orders",
+        json={
+            "order_number": "TEST-1",
+            "items": [
+                {
+                    "name_snapshot": "Test item",
+                    "quantity": "1.000",
+                    "unit_price": "10.00",
+                }
+            ],
+        },
+    )
+    assert response.status_code == 401
+
+
 def test_module_b_payment_creation_requires_authentication() -> None:
     response = client.post(
         "/api/v1/module-b/orders/1/payments",
