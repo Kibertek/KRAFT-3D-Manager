@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.services.module_b import net_order_funds, payment_status, record_order_payment
+from app.services.module_b import net_order_funds, payment_status, payment_summary_values, record_order_payment
 
 
 @pytest.mark.parametrize(
@@ -46,3 +46,25 @@ def test_overpayment_is_excluded_from_order_funds_until_advance_allocation() -> 
     ) == Decimal("100.00")
     # Allocating that 20 to a different order applies it there once.
     assert net_order_funds(Decimal("0.00"), Decimal("0.00"), Decimal("20.00")) == Decimal("20.00")
+
+
+
+@pytest.mark.parametrize(
+    ("total", "applied", "due", "expected_status"),
+    [
+        (Decimal("100.00"), Decimal("0.00"), Decimal("100.00"), "unpaid"),
+        (Decimal("100.00"), Decimal("35.00"), Decimal("65.00"), "partially_paid"),
+        (Decimal("100.00"), Decimal("100.00"), Decimal("0.00"), "paid"),
+        (Decimal("100.00"), Decimal("110.00"), Decimal("0.00"), "overpaid"),
+    ],
+)
+def test_payment_summary_uses_order_applied_funds(
+    total: Decimal, applied: Decimal, due: Decimal, expected_status: str
+) -> None:
+    summary = payment_summary_values(total, applied)
+    assert summary == {
+        "total_amount": total,
+        "applied_amount": applied,
+        "amount_due": due,
+        "payment_status": expected_status,
+    }
