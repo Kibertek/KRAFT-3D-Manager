@@ -9,8 +9,8 @@ from app.schemas.module_d import (
     ProductionEmployeeResponse,
     ProductionJobCreate,
     ProductionJobResponse,
-    ProductionResponsibleHistoryResponse,
     ProductionJobUpdate,
+    ProductionResponsibleHistoryResponse,
 )
 
 router = APIRouter(prefix="/production", tags=["production"])
