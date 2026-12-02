@@ -18,6 +18,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
+  const [orderSearch, setOrderSearch] = useState("");
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [catalogProducts, setCatalogProducts] = useState<CatalogProduct[]>([]);
   const [draftLines, setDraftLines] = useState<DraftLine[]>([createDraftLine(1)]);
@@ -336,6 +337,9 @@ export default function App() {
     setError("");
   }
 
+  const normalizedOrderSearch = orderSearch.trim().toLocaleLowerCase("ru-RU");
+  const visibleOrders = orders.filter((order) => [order.order_number, order.status, order.payment_status, order.notes ?? ""].some((value) => value.toLocaleLowerCase("ru-RU").includes(normalizedOrderSearch)));
+
   if (!user) {
     return (
       <main className="auth-layout">
@@ -453,9 +457,10 @@ export default function App() {
           </form>
           <div className="orders-layout">
             <div className="orders-list">
-              {orders.length ? orders.map((order) => <button className={`order-list-item ${selectedOrder?.id === order.id ? "active" : ""}`} type="button" key={order.id} onClick={() => void openOrder(order.id)}>
+              <input className="orders-search" type="search" value={orderSearch} onChange={(event) => setOrderSearch(event.target.value)} placeholder="Поиск по номеру, статусу или комментарию" aria-label="Поиск заказов" />
+              {visibleOrders.length ? visibleOrders.map((order) => <button className={`order-list-item ${selectedOrder?.id === order.id ? "active" : ""}`} type="button" key={order.id} onClick={() => void openOrder(order.id)}>
                 <span><strong>{order.order_number}</strong><small>{order.status} · {order.payment_status}</small></span><b>{formatMoney(order.total_amount)}</b>
-              </button>) : <p className="form-hint">Заказов пока нет.</p>}
+              </button>) : <p className="form-hint">{orders.length ? "По запросу ничего не найдено." : "Заказов пока нет."}</p>}
             </div>
             <div className="order-detail">
               {selectedOrder ? <>
