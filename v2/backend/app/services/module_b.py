@@ -17,7 +17,9 @@ from app.db.models import (
 ZERO = Decimal("0.00")
 
 
-def net_order_funds(payment_total: Decimal, advance_total: Decimal, allocations: Decimal) -> Decimal:
+def net_order_funds(
+    payment_total: Decimal, advance_total: Decimal, allocations: Decimal
+) -> Decimal:
     """Count only funds applied to orders, excluding overpayment held as customer advance."""
     return payment_total - advance_total + allocations
 
