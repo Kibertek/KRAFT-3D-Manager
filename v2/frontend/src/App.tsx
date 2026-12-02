@@ -210,6 +210,28 @@ export default function App() {
     finally { setOrderBusy(false); }
   }
 
+  async function handleUpdateOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token || !selectedOrder) return;
+    const data = new FormData(event.currentTarget);
+    setOrderBusy(true); setError(""); setNotice("");
+    try {
+      const updated = await ordersApi.update(token, selectedOrder.id, {
+        customer_id: String(data.get("customer_id") ?? "") ? Number(data.get("customer_id")) : null,
+        status: String(data.get("status") ?? selectedOrder.status),
+        notes: String(data.get("notes") ?? "").trim() || null,
+      });
+      setSelectedOrder(updated);
+      setOrders((current) => current.map((order) => order.id === updated.id ? updated : order));
+      setAdvances(updated.customer_id ? await ordersApi.advances(token, updated.customer_id) : []);
+      setNotice(`Заказ ${updated.order_number} обновлён.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось обновить заказ");
+    } finally {
+      setOrderBusy(false);
+    }
+  }
+
   async function handleCreateProductionJob() {
     if (!token || !selectedOrder) return;
     setOrderBusy(true); setError(""); setNotice("");
@@ -470,6 +492,12 @@ export default function App() {
               {selectedOrder ? <>
                 <div className="order-detail-heading"><div><p className="eyebrow">ЗАКАЗ</p><h3>{selectedOrder.order_number}</h3></div><strong>{formatMoney(selectedOrder.total_amount)}</strong></div>
                 <p className="payment-status">Оплата: <strong>{paymentStatusLabel(selectedOrder.payment_status)}</strong></p>
+                <form className="order-edit-form" key={selectedOrder.id} onSubmit={handleUpdateOrder}>
+                  <label className="field"><span>Клиент</span><select name="customer_id" defaultValue={selectedOrder.customer_id ? String(selectedOrder.customer_id) : ""}><option value="">Без клиента</option>{customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}</select></label>
+                  <label className="field"><span>Статус заказа</span><select name="status" defaultValue={selectedOrder.status}>{["draft", "new", "accepted_for_work", "waiting_for_production", "in_production", "ready_for_pickup", "partially_issued", "completed", "canceled", "archived"].map((status) => <option value={status} key={status}>{orderStatusLabel(status)}</option>)}</select></label>
+                  <label className="field"><span>Комментарий к заказу</span><textarea name="notes" defaultValue={selectedOrder.notes ?? ""} rows={3} placeholder="Комментарий, требования или примечание" /></label>
+                  <button className="secondary-button" type="submit" disabled={orderBusy}>Сохранить данные заказа</button>
+                </form>
                 <section className="production-job-panel">
                   <div className="production-job-heading"><h3 className="subheading">Производство</h3>{productionJob && <span className="panel-tag">ЗАДАНИЕ #{productionJob.id}</span>}</div>
                   {productionJob ? <div className="production-job-summary">
