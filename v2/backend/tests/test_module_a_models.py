@@ -2,7 +2,7 @@ from app.db import models  # noqa: F401
 from app.db.base import Base
 
 
-def test_module_a_and_b_tables_are_registered() -> None:
+def test_module_a_b_and_d_tables_are_registered() -> None:
     expected = {
         "users",
         "roles",
@@ -25,5 +25,6 @@ def test_module_a_and_b_tables_are_registered() -> None:
         "order_payment_refunds",
         "customer_advance_refunds",
         "finance_transactions",
+        "production_jobs",
     }
     assert expected <= set(Base.metadata.tables)
