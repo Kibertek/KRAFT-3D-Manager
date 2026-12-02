@@ -225,7 +225,7 @@ def replace_order_items(
         db.scalars(select(OrderItem).where(OrderItem.order_id == order_id).order_by(OrderItem.id))
     )
     existing_by_id = {item.id: item for item in existing_items}
-    requested_ids = [item.item_id for item in payload.items if item.item_id is not None}
+    requested_ids = [item.item_id for item in payload.items if item.item_id is not None]
     if len(requested_ids) != len(set(requested_ids)):
         raise HTTPException(status_code=422, detail="Order item appears more than once")
     if any(item_id not in existing_by_id for item_id in requested_ids):
