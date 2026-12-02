@@ -24,6 +24,20 @@ def net_order_funds(
     return payment_total - advance_total + allocations
 
 
+def order_payment_summary(db: Session, order_id: int) -> dict[str, Decimal | str]:
+    """Return the exact order-applied funds and remaining balance, including advance allocations."""
+    order = db.get(Order, order_id)
+    if order is None:
+        raise ValueError("Order not found")
+    applied = _net_received(db, order_id)
+    return {
+        "total_amount": order.total_amount,
+        "applied_amount": applied,
+        "amount_due": max(order.total_amount - applied, ZERO),
+        "payment_status": payment_status(order.total_amount, applied),
+    }
+
+
 def payment_status(total: Decimal, net_received: Decimal) -> str:
     """Return the order payment state from the order total and net applied funds."""
     if net_received <= ZERO:
