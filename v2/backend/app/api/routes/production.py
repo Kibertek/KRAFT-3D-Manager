@@ -9,7 +9,7 @@ from app.schemas.module_d import (
     ProductionEmployeeResponse,
     ProductionJobCreate,
     ProductionJobResponse,
-    ProductionJobResponsibleHistoryResponse,
+    ProductionResponsibleHistoryResponse,
     ProductionJobUpdate,
 )
 
@@ -29,7 +29,7 @@ STATUS_TRANSITIONS = {
 
 @router.get(
     "/jobs/{job_id}/responsible-history",
-    response_model=list[ProductionJobResponsibleHistoryResponse],
+    response_model=list[ProductionResponsibleHistoryResponse],
 )
 def get_responsible_history(
     job_id: int,
