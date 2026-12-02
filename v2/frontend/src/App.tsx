@@ -592,7 +592,7 @@ export default function App() {
                 {payments.map((payment) => <div className="payment-row payment-row-expanded" key={payment.id}>
                   <div className="payment-row-summary"><span>{paymentMethodLabel(payment.method)}<small>{new Date(payment.created_at).toLocaleDateString("ru-RU")}{payment.note ? ` · ${payment.note}` : ""}</small><small>Возвращено: {formatMoney(payment.refunded_amount)}</small></span><b>{formatMoney(payment.amount)}</b></div>
                   {paymentRefundableAmount(payment, advances) > 0 && <form className="inline-finance-form" onSubmit={(event) => void handleRefundPayment(event, payment.id)}>
-                    <Field label="Сумма возврата, ₽" name="refund_amount" type="number" min="0.01" step="0.01" max={paymentRefundableAmount(payment, advances)} placeholder={paymentRefundableAmount(payment, advances).toFixed(2)} required />
+                    <Field label="Сумма возврата, ₽" name="refund_amount" type="number" min={0.01} step={0.01} max={paymentRefundableAmount(payment, advances)} placeholder={paymentRefundableAmount(payment, advances).toFixed(2)} required />
                     <Field label="Причина" name="refund_reason" placeholder="Причина возврата" required />
                     <button className="secondary-button" type="submit" disabled={orderBusy}>Оформить возврат</button>
                   </form>}
