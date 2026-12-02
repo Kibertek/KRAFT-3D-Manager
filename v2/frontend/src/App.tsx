@@ -591,8 +591,8 @@ export default function App() {
                 </div>}
                 {payments.map((payment) => <div className="payment-row payment-row-expanded" key={payment.id}>
                   <div className="payment-row-summary"><span>{paymentMethodLabel(payment.method)}<small>{new Date(payment.created_at).toLocaleDateString("ru-RU")}{payment.note ? ` · ${payment.note}` : ""}</small><small>Возвращено: {formatMoney(payment.refunded_amount)}</small></span><b>{formatMoney(payment.amount)}</b></div>
-                  {Number(payment.amount) > Number(payment.refunded_amount) && <form className="inline-finance-form" onSubmit={(event) => void handleRefundPayment(event, payment.id)}>
-                    <Field label="Сумма возврата, ₽" name="refund_amount" type="number" placeholder={(Number(payment.amount) - Number(payment.refunded_amount)).toFixed(2)} required />
+                  {paymentRefundableAmount(payment, advances) > 0 && <form className="inline-finance-form" onSubmit={(event) => void handleRefundPayment(event, payment.id)}>
+                    <Field label="Сумма возврата, ₽" name="refund_amount" type="number" min="0.01" step="0.01" max={paymentRefundableAmount(payment, advances)} placeholder={paymentRefundableAmount(payment, advances).toFixed(2)} required />
                     <Field label="Причина" name="refund_reason" placeholder="Причина возврата" required />
                     <button className="secondary-button" type="submit" disabled={orderBusy}>Оформить возврат</button>
                   </form>}
@@ -637,6 +637,13 @@ export default function App() {
 
 function formatMoney(value: string) {
   return new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", maximumFractionDigits: 2 }).format(Number(value));
+}
+
+function paymentRefundableAmount(payment: OrderPayment, advances: CustomerAdvance[]) {
+  const advanceAmount = advances
+    .filter((advance) => advance.source_order_payment_id === payment.id)
+    .reduce((sum, advance) => sum + Number(advance.original_amount), 0);
+  return Math.max(0, Number(payment.amount) - Number(payment.refunded_amount) - advanceAmount);
 }
 
 function paymentMethodLabel(method: string) {
@@ -691,8 +698,8 @@ function paymentStatusLabel(status: string) {
   return labels[status] ?? status;
 }
 
-function Field(props: { label: string; name: string; type?: string; placeholder?: string; required?: boolean; minLength?: number }) {
-  return <label className="field"><span>{props.label}</span><input name={props.name} type={props.type ?? "text"} placeholder={props.placeholder} required={props.required} minLength={props.minLength} autoComplete={props.type === "password" ? "current-password" : undefined} /></label>;
+function Field(props: { label: string; name: string; type?: string; placeholder?: string; required?: boolean; minLength?: number; min?: number; max?: number; step?: number }) {
+  return <label className="field"><span>{props.label}</span><input name={props.name} type={props.type ?? "text"} placeholder={props.placeholder} required={props.required} minLength={props.minLength} min={props.min} max={props.max} step={props.step} autoComplete={props.type === "password" ? "current-password" : undefined} /></label>;
 }
 
 function ModuleCard(props: { number: string; title: string; description: string }) {
