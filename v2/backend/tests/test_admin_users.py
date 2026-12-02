@@ -42,7 +42,8 @@ def test_admin_user_management_flow() -> None:
     )
     assert bootstrap.status_code == 201
     admin_token = bootstrap.json()["access_token"]
-    admin_headers = {"Authorization": f"Bearer {admin_token}"}\n    admin_id = client.get("/api/v1/auth/me", headers=admin_headers).json()["id"]
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    admin_id = client.get("/api/v1/auth/me", headers=admin_headers).json()["id"]
 
     # The only administrator cannot remove their own admin role.
     last_admin = client.put(
