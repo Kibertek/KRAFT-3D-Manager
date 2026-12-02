@@ -1,9 +1,11 @@
 import { FormEvent, useEffect, useState } from "react";
-import { authApi, ordersApi, type Order, type OrderDetail, type OrderPayment, type User } from "./api";
+import { authApi, ordersApi, type Customer, type Order, type OrderDetail, type OrderPayment, type User } from "./api";
 
 type AuthMode = "login" | "bootstrap";
 
 const SESSION_KEY = "kraft3d.access_token";
+type DraftLine = { id: number; name: string; quantity: string; price: string; unit: string };
+const createDraftLine = (id: number): DraftLine => ({ id, name: "", quantity: "1", price: "0.00", unit: "шт" });
 
 export default function App() {
   const [mode, setMode] = useState<AuthMode>("login");
@@ -14,6 +16,9 @@ export default function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [draftLines, setDraftLines] = useState<DraftLine[]>([createDraftLine(1)]);
+  const [nextLineId, setNextLineId] = useState(2);
   const [selectedOrder, setSelectedOrder] = useState<OrderDetail | null>(null);
   const [payments, setPayments] = useState<OrderPayment[]>([]);
   const [orderBusy, setOrderBusy] = useState(false);
@@ -44,7 +49,7 @@ export default function App() {
   useEffect(() => {
     if (!token || !user) return;
     let active = true;
-    ordersApi.list(token).then((items) => { if (active) setOrders(items); }).catch((reason) => {
+    Promise.all([ordersApi.list(token), ordersApi.customers(token)]).then(([items, customerRows]) => { if (active) { setOrders(items); setCustomers(customerRows); } }).catch((reason) => {
       if (active) setError(reason instanceof Error ? reason.message : "Не удалось загрузить заказы");
     });
     return () => { active = false; };
@@ -131,25 +136,39 @@ export default function App() {
     setOrderBusy(true); setError(""); setNotice("");
     const form = event.currentTarget;
     const data = new FormData(form);
+    const validLines = draftLines.filter((line) => line.name.trim());
+    if (!validLines.length || validLines.some((line) => Number(line.quantity) <= 0 || Number(line.price) < 0 || !Number.isFinite(Number(line.quantity)) || !Number.isFinite(Number(line.price)))) {
+      setError("Добавьте хотя бы одну позицию и проверьте количество и цену.");
+      setOrderBusy(false);
+      return;
+    }
     try {
+      const customerValue = String(data.get("customer_id") ?? "");
       const created = await ordersApi.create(token, {
         order_number: String(data.get("order_number") ?? "").trim(),
+        customer_id: customerValue ? Number(customerValue) : null,
         status: "new",
         notes: String(data.get("notes") ?? "").trim() || undefined,
-        items: [{
-          name_snapshot: String(data.get("item_name") ?? "").trim(),
-          quantity: String(data.get("quantity") ?? "1"),
-          unit_price: String(data.get("unit_price") ?? "0"),
-          unit_snapshot: String(data.get("unit") ?? "шт").trim() || "шт",
-        }],
+        items: validLines.map((line) => ({
+          name_snapshot: line.name.trim(),
+          quantity: line.quantity,
+          unit_price: line.price,
+          unit_snapshot: line.unit.trim() || "шт",
+        })),
       });
       setOrders((current) => [created, ...current]);
       setSelectedOrder(created);
       setPayments([]);
       setNotice(`Заказ ${created.order_number} создан.`);
       form.reset();
+      setDraftLines([createDraftLine(nextLineId)]);
+      setNextLineId((id) => id + 1);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось создать заказ"); }
     finally { setOrderBusy(false); }
+  }
+
+  function updateDraftLine(id: number, field: keyof Omit<DraftLine, "id">, value: string) {
+    setDraftLines((current) => current.map((line) => line.id === id ? { ...line, [field]: value } : line));
   }
 
   async function openOrder(orderId: number) {
@@ -283,6 +302,47 @@ export default function App() {
           </section>
           </>
         )}
+        <section className="panel orders-panel">
+          <div className="panel-heading"><div><p className="eyebrow">МОДУЛЬ 02</p><h2>Заказы и оплаты</h2></div><span className="panel-tag">{orders.length} ЗАКАЗОВ</span></div>
+          <form className="order-create-form" onSubmit={handleCreateOrder}>
+            <Field label="Номер заказа" name="order_number" placeholder="Например, K3D-2026-001" required />
+            <label className="field"><span>Клиент</span><select name="customer_id" defaultValue=""><option value="">Без клиента</option>{customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}{customer.phone ? ` · ${customer.phone}` : ""}</option>)}</select></label>
+            <Field label="Комментарий" name="notes" placeholder="Необязательно" />
+            <div className="order-lines-editor">
+              <div className="order-lines-title"><strong>Позиции заказа</strong><button className="text-button" type="button" onClick={() => { setDraftLines((current) => [...current, createDraftLine(nextLineId)]); setNextLineId((id) => id + 1); }}>+ Добавить позицию</button></div>
+              {draftLines.map((line, index) => <div className="draft-line" key={line.id}>
+                <label className="field"><span>Наименование {index + 1}</span><input value={line.name} onChange={(event) => updateDraftLine(line.id, "name", event.target.value)} placeholder="Название изделия" /></label>
+                <label className="field"><span>Кол-во</span><input type="number" min="0.001" step="0.001" value={line.quantity} onChange={(event) => updateDraftLine(line.id, "quantity", event.target.value)} /></label>
+                <label className="field"><span>Цена, ₽</span><input type="number" min="0" step="0.01" value={line.price} onChange={(event) => updateDraftLine(line.id, "price", event.target.value)} /></label>
+                <label className="field"><span>Ед.</span><input value={line.unit} onChange={(event) => updateDraftLine(line.id, "unit", event.target.value)} /></label>
+                <button className="text-button remove-line" type="button" disabled={draftLines.length === 1} onClick={() => setDraftLines((current) => current.filter((item) => item.id !== line.id))} aria-label="Удалить позицию">Удалить</button>
+              </div>)}
+            </div>
+            <button className="primary-button" type="submit" disabled={orderBusy}>Создать заказ</button>
+          </form>
+          <div className="orders-layout">
+            <div className="orders-list">
+              {orders.length ? orders.map((order) => <button className={`order-list-item ${selectedOrder?.id === order.id ? "active" : ""}`} type="button" key={order.id} onClick={() => void openOrder(order.id)}>
+                <span><strong>{order.order_number}</strong><small>{order.status} · {order.payment_status}</small></span><b>{formatMoney(order.total_amount)}</b>
+              </button>) : <p className="form-hint">Заказов пока нет.</p>}
+            </div>
+            <div className="order-detail">
+              {selectedOrder ? <>
+                <div className="order-detail-heading"><div><p className="eyebrow">ЗАКАЗ</p><h3>{selectedOrder.order_number}</h3></div><strong>{formatMoney(selectedOrder.total_amount)}</strong></div>
+                <p className="payment-status">Оплата: <strong>{selectedOrder.payment_status}</strong></p>
+                <div className="order-items">{selectedOrder.items.map((item) => <div className="order-item" key={item.id}><span>{item.name_snapshot}<small>{item.quantity} {item.unit_snapshot} × {formatMoney(item.unit_price)}</small></span><b>{formatMoney(item.line_total)}</b></div>)}</div>
+                <h3 className="subheading">Платежи</h3>
+                {payments.map((payment) => <div className="payment-row" key={payment.id}><span>{payment.method}<small>{new Date(payment.created_at).toLocaleDateString("ru-RU")}{payment.note ? ` · ${payment.note}` : ""}</small></span><b>{formatMoney(payment.amount)}</b></div>)}
+                <form className="payment-form" onSubmit={handleAddPayment}>
+                  <Field label="Сумма, ₽" name="amount" type="number" placeholder="0.00" required />
+                  <label className="field"><span>Способ</span><select name="method" defaultValue="cash"><option value="cash">Наличные</option><option value="bank_transfer">Перевод</option><option value="card">Карта</option><option value="other">Другое</option></select></label>
+                  <Field label="Комментарий" name="payment_note" placeholder="Необязательно" />
+                  <button className="primary-button" type="submit" disabled={orderBusy}>Принять оплату</button>
+                </form>
+              </> : <p className="form-hint">Выберите заказ, чтобы посмотреть позиции и зарегистрировать оплату.</p>}
+            </div>
+          </div>
+        </section>
         <section className="module-grid">
           <ModuleCard number="01" title="Каталог" description="Товары, категории и файлы" />
           <ModuleCard number="02" title="Заказы" description="Клиенты, позиции и оплаты" />
