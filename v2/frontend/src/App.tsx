@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { authApi, ordersApi, moduleAApi, type Customer, type CatalogProduct, type Order, type OrderDetail, type OrderPayment, type CustomerAdvance, type ProductionEmployee, type ProductionJob, type ProductionResponsibleHistory, type User } from "./api";
+import { authApi, ordersApi, moduleAApi, type Customer, type CatalogProduct, type Order, type OrderDetail, type OrderPayment, type OrderPaymentSummary, type CustomerAdvance, type ProductionEmployee, type ProductionJob, type ProductionResponsibleHistory, type User } from "./api";
 import ProductionSessionsPanel from "./ProductionSessionsPanel";
 import CatalogPanel from "./CatalogPanel";
 
@@ -25,6 +25,7 @@ export default function App() {
   const [nextLineId, setNextLineId] = useState(2);
   const [selectedOrder, setSelectedOrder] = useState<OrderDetail | null>(null);
   const [payments, setPayments] = useState<OrderPayment[]>([]);
+  const [paymentSummary, setPaymentSummary] = useState<OrderPaymentSummary | null>(null);
   const [advances, setAdvances] = useState<CustomerAdvance[]>([]);
   const [productionJob, setProductionJob] = useState<ProductionJob | null>(null);
   const [productionEmployees, setProductionEmployees] = useState<ProductionEmployee[]>([]);
@@ -172,6 +173,7 @@ export default function App() {
       });
       setOrders((current) => [created, ...current]);
       setSelectedOrder(created);
+      setPaymentSummary(await ordersApi.paymentSummary(token, created.id));
       setPayments([]);
       setAdvances([]);
       setProductionJob(null);
@@ -193,16 +195,18 @@ export default function App() {
     setOrderBusy(true); setError("");
     try {
       const detail = await ordersApi.get(token, orderId);
-      const [paymentRows, advanceRows, job] = await Promise.all([
+      const [paymentRows, advanceRows, job, summary] = await Promise.all([
         ordersApi.payments(token, orderId),
         detail.customer_id ? ordersApi.advances(token, detail.customer_id) : Promise.resolve([]),
         ordersApi.productionJob(token, orderId).catch((reason) => {
           if (reason instanceof Error && reason.message.toLowerCase().includes("not found")) return null;
           throw reason;
         }),
+        ordersApi.paymentSummary(token, orderId),
       ]);
       const historyRows = job ? await ordersApi.productionResponsibleHistory(token, job.id) : [];
       setSelectedOrder(detail);
+      setPaymentSummary(summary);
       setDraftLines(detail.items.map((item) => ({
         id: item.id,
         itemId: item.id,
@@ -239,6 +243,7 @@ export default function App() {
         unit_price: line.price,
       })));
       setSelectedOrder(updated);
+      setPaymentSummary(await ordersApi.paymentSummary(token, updated.id));
       setOrders((current) => current.map((order) => order.id === updated.id ? updated : order));
       setDraftLines(updated.items.map((item) => ({
         id: item.id, itemId: item.id, productId: item.product_id ? String(item.product_id) : "",
@@ -579,7 +584,11 @@ export default function App() {
                   <button className="secondary-button" type="submit" disabled={orderBusy}>Сохранить позиции</button>
                 </form>
                 <h3 className="subheading">Платежи</h3>
-                {payments.length > 0 && <p className="payment-status">По платежам поступило: <strong>{formatMoney(payments.reduce((sum, payment) => sum + Number(payment.amount) - Number(payment.refunded_amount), 0).toFixed(2))}</strong> · Возвращено: <strong>{formatMoney(payments.reduce((sum, payment) => sum + Number(payment.refunded_amount), 0).toFixed(2))}</strong></p>}
+                {paymentSummary && <div className="payment-summary">
+                  <div><span>Сумма заказа</span><strong>{formatMoney(paymentSummary.total_amount)}</strong></div>
+                  <div><span>Зачтено в оплату</span><strong>{formatMoney(paymentSummary.applied_amount)}</strong></div>
+                  <div className="payment-summary-due"><span>Осталось оплатить</span><strong>{formatMoney(paymentSummary.amount_due)}</strong></div>
+                </div>}
                 {payments.map((payment) => <div className="payment-row payment-row-expanded" key={payment.id}>
                   <div className="payment-row-summary"><span>{paymentMethodLabel(payment.method)}<small>{new Date(payment.created_at).toLocaleDateString("ru-RU")}{payment.note ? ` · ${payment.note}` : ""}</small><small>Возвращено: {formatMoney(payment.refunded_amount)}</small></span><b>{formatMoney(payment.amount)}</b></div>
                   {Number(payment.amount) > Number(payment.refunded_amount) && <form className="inline-finance-form" onSubmit={(event) => void handleRefundPayment(event, payment.id)}>
@@ -605,10 +614,11 @@ export default function App() {
                   </div>) : <p className="form-hint">Доступных авансов нет.</p>}
                 </section>}
                 <form className="payment-form" onSubmit={handleAddPayment}>
-                  <Field label="Сумма, ₽" name="amount" type="number" placeholder="0.00" required />
+                  <label className="field"><span>Сумма, ₽</span><input name="amount" type="number" min="0.01" step="0.01" placeholder={paymentSummary?.amount_due ?? "0.00"} required /></label>
                   <label className="field"><span>Способ</span><select name="method" defaultValue="cash"><option value="cash">Наличные</option><option value="bank_transfer">Перевод</option><option value="card">Карта</option><option value="other">Другое</option></select></label>
                   <Field label="Комментарий" name="payment_note" placeholder="Необязательно" />
                   <button className="primary-button" type="submit" disabled={orderBusy}>Принять оплату</button>
+                  <p className="form-hint payment-form-hint">Переплата автоматически станет авансом клиента. Для переплаты у заказа должен быть указан клиент.</p>
                 </form>
               </> : <p className="form-hint">Выберите заказ, чтобы посмотреть позиции и зарегистрировать оплату.</p>}
             </div>
