@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { authApi, ordersApi, type Customer, type Order, type OrderDetail, type OrderPayment, type CustomerAdvance, type User } from "./api";
+import { authApi, ordersApi, type Customer, type Order, type OrderDetail, type OrderPayment, type CustomerAdvance, type ProductionJob, type User } from "./api";
 
 type AuthMode = "login" | "bootstrap";
 
@@ -22,6 +22,7 @@ export default function App() {
   const [selectedOrder, setSelectedOrder] = useState<OrderDetail | null>(null);
   const [payments, setPayments] = useState<OrderPayment[]>([]);
   const [advances, setAdvances] = useState<CustomerAdvance[]>([]);
+  const [productionJob, setProductionJob] = useState<ProductionJob | null>(null);
   const [orderBusy, setOrderBusy] = useState(false);
 
   useEffect(() => {
@@ -161,6 +162,7 @@ export default function App() {
       setSelectedOrder(created);
       setPayments([]);
       setAdvances([]);
+      setProductionJob(null);
       setNotice(`Заказ ${created.order_number} создан.`);
       form.reset();
       setDraftLines([createDraftLine(nextLineId)]);
@@ -178,13 +180,34 @@ export default function App() {
     setOrderBusy(true); setError("");
     try {
       const detail = await ordersApi.get(token, orderId);
-      const [paymentRows, advanceRows] = await Promise.all([
+      const [paymentRows, advanceRows, job] = await Promise.all([
         ordersApi.payments(token, orderId),
         detail.customer_id ? ordersApi.advances(token, detail.customer_id) : Promise.resolve([]),
+        ordersApi.productionJob(token, orderId).catch((reason) => {
+          if (reason instanceof Error && reason.message.toLowerCase().includes("not found")) return null;
+          throw reason;
+        }),
       ]);
-      setSelectedOrder(detail); setPayments(paymentRows); setAdvances(advanceRows);
+      setSelectedOrder(detail); setPayments(paymentRows); setAdvances(advanceRows); setProductionJob(job);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось открыть заказ"); }
     finally { setOrderBusy(false); }
+  }
+
+  async function handleCreateProductionJob() {
+    if (!token || !selectedOrder) return;
+    setOrderBusy(true); setError(""); setNotice("");
+    try {
+      const job = await ordersApi.createProductionJob(token, selectedOrder.id, {});
+      const refreshedOrder = await ordersApi.get(token, selectedOrder.id);
+      setSelectedOrder(refreshedOrder);
+      setProductionJob(job);
+      setOrders(await ordersApi.list(token));
+      setNotice(`Производственное задание #${job.id} создано.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось создать производственное задание");
+    } finally {
+      setOrderBusy(false);
+    }
   }
 
   async function handleAddPayment(event: FormEvent<HTMLFormElement>) {
@@ -209,11 +232,11 @@ export default function App() {
   async function handleRefundPayment(event: FormEvent<HTMLFormElement>, paymentId: number) {
     event.preventDefault();
     if (!token || !selectedOrder) return;
-    setOrderBusy(true); setError(""); setNotice("");
     const data = new FormData(event.currentTarget);
     const refundAmount = String(data.get("refund_amount") ?? "");
     const refundReason = String(data.get("refund_reason") ?? "").trim();
     if (!window.confirm(`Подтвердить возврат ${refundAmount} ₽ по платежу #${paymentId}?\nПричина: ${refundReason}`)) return;
+    setOrderBusy(true); setError(""); setNotice("");
     try {
       await ordersApi.refundPayment(token, paymentId, { amount: refundAmount, reason: refundReason });
       await openOrder(selectedOrder.id);
@@ -240,11 +263,11 @@ export default function App() {
   async function handleRefundAdvance(event: FormEvent<HTMLFormElement>, advanceId: number) {
     event.preventDefault();
     if (!token) return;
-    setOrderBusy(true); setError(""); setNotice("");
     const data = new FormData(event.currentTarget);
     const refundAmount = String(data.get("advance_refund_amount") ?? "");
     const refundReason = String(data.get("advance_refund_reason") ?? "").trim();
     if (!window.confirm(`Подтвердить возврат аванса ${refundAmount} ₽?\nПричина: ${refundReason}`)) return;
+    setOrderBusy(true); setError(""); setNotice("");
     try {
       await ordersApi.refundAdvance(token, advanceId, { amount: refundAmount, reason: refundReason });
       if (selectedOrder) await openOrder(selectedOrder.id);
@@ -383,6 +406,18 @@ export default function App() {
               {selectedOrder ? <>
                 <div className="order-detail-heading"><div><p className="eyebrow">ЗАКАЗ</p><h3>{selectedOrder.order_number}</h3></div><strong>{formatMoney(selectedOrder.total_amount)}</strong></div>
                 <p className="payment-status">Оплата: <strong>{paymentStatusLabel(selectedOrder.payment_status)}</strong></p>
+                <section className="production-job-panel">
+                  <div className="production-job-heading"><h3 className="subheading">Производство</h3>{productionJob && <span className="panel-tag">ЗАДАНИЕ #{productionJob.id}</span>}</div>
+                  {productionJob ? <div className="production-job-summary">
+                    <p>Статус: <strong>{productionStatusLabel(productionJob.status)}</strong></p>
+                    <p>Ответственный: <strong>{productionJob.responsible_user_id ? `Сотрудник #${productionJob.responsible_user_id}` : "Не назначен"}</strong></p>
+                    {productionJob.planned_start_at && <p>План начала: {new Date(productionJob.planned_start_at).toLocaleString("ru-RU")}</p>}
+                    {productionJob.planned_end_at && <p>План окончания: {new Date(productionJob.planned_end_at).toLocaleString("ru-RU")}</p>}
+                  </div> : <div className="production-job-summary">
+                    <p className="form-hint">Заказ ещё не передан в производство.</p>
+                    {["new", "accepted_for_work", "waiting_for_production"].includes(selectedOrder.status) && <button className="secondary-button" type="button" onClick={() => void handleCreateProductionJob()} disabled={orderBusy}>Создать производственное задание</button>}
+                  </div>}
+                </section>
                 <div className="order-items">{selectedOrder.items.map((item) => <div className="order-item" key={item.id}><span>{item.name_snapshot}<small>{item.quantity} {item.unit_snapshot} × {formatMoney(item.unit_price)}</small></span><b>{formatMoney(item.line_total)}</b></div>)}</div>
                 <h3 className="subheading">Платежи</h3>
                 {payments.length > 0 && <p className="payment-status">По платежам поступило: <strong>{formatMoney(payments.reduce((sum, payment) => sum + Number(payment.amount) - Number(payment.refunded_amount), 0).toFixed(2))}</strong> · Возвращено: <strong>{formatMoney(payments.reduce((sum, payment) => sum + Number(payment.refunded_amount), 0).toFixed(2))}</strong></p>}
@@ -438,6 +473,19 @@ function formatMoney(value: string) {
 function paymentMethodLabel(method: string) {
   const labels: Record<string, string> = { cash: "Наличные", bank_transfer: "Перевод", card: "Карта", other: "Другое" };
   return labels[method] ?? method;
+}
+
+function productionStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    planned: "Запланировано",
+    waiting_for_material: "Ожидает материалы",
+    ready: "Готово к запуску",
+    in_production: "В производстве",
+    quality_control: "Контроль качества",
+    completed: "Завершено",
+    canceled: "Отменено",
+  };
+  return labels[status] ?? status;
 }
 
 function paymentStatusLabel(status: string) {
