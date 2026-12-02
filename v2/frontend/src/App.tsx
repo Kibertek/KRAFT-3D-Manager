@@ -548,7 +548,6 @@ function productionStatusLabel(status: string) {
   const labels: Record<string, string> = {
     planned: "Запланировано",
     waiting_for_material: "Ожидает материалы",
-    waiting_for_material: "Ожидает материалы",
     ready: "Готово к запуску",
     in_production: "В производстве",
     quality_control: "Контроль качества",
