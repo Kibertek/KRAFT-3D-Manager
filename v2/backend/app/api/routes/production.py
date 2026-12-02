@@ -4,14 +4,105 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
-from app.db.models import Order, ProductionJob, User
+from app.db.models import Order, ProductionJob, ProductionJobResponsibleHistory, User
 from app.schemas.module_d import (
     ProductionEmployeeResponse,
     ProductionJobCreate,
     ProductionJobResponse,
+    ProductionJobResponsibleHistoryResponse,
+    ProductionJobUpdate,
 )
 
 router = APIRouter(prefix="/production", tags=["production"])
+
+
+STATUS_TRANSITIONS = {
+    "planned": {"waiting_for_material", "ready", "canceled"},
+    "waiting_for_material": {"ready", "canceled"},
+    "ready": {"in_production", "canceled"},
+    "in_production": {"ready", "quality_control", "canceled"},
+    "quality_control": {"in_production", "completed", "canceled"},
+    "completed": set(),
+    "canceled": set(),
+}
+
+
+@router.get(
+    "/jobs/{job_id}/responsible-history",
+    response_model=list[ProductionJobResponsibleHistoryResponse],
+)
+def get_responsible_history(
+    job_id: int,
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[ProductionJobResponsibleHistory]:
+    if db.get(ProductionJob, job_id) is None:
+        raise HTTPException(status_code=404, detail="Production job not found")
+    return list(
+        db.scalars(
+            select(ProductionJobResponsibleHistory)
+            .where(ProductionJobResponsibleHistory.production_job_id == job_id)
+            .order_by(ProductionJobResponsibleHistory.changed_at, ProductionJobResponsibleHistory.id)
+        )
+    )
+
+
+@router.patch("/jobs/{job_id}", response_model=ProductionJobResponse)
+def update_production_job(
+    job_id: int,
+    payload: ProductionJobUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ProductionJob:
+    job = db.scalar(select(ProductionJob).where(ProductionJob.id == job_id).with_for_update())
+    if job is None:
+        raise HTTPException(status_code=404, detail="Production job not found")
+
+    changed = False
+    if "status" in payload.model_fields_set:
+        if payload.status is None or payload.status not in STATUS_TRANSITIONS:
+            raise HTTPException(status_code=422, detail="Invalid production status")
+        if payload.status != job.status:
+            if payload.status not in STATUS_TRANSITIONS[job.status]:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Production status cannot change from {job.status} to {payload.status}",
+                )
+            job.status = payload.status
+            changed = True
+
+    if "responsible_user_id" in payload.model_fields_set:
+        next_user_id = payload.responsible_user_id
+        if next_user_id is not None:
+            responsible = db.get(User, next_user_id)
+            if responsible is None or not responsible.is_active:
+                raise HTTPException(status_code=404, detail="Active responsible employee not found")
+        if next_user_id != job.responsible_user_id:
+            db.add(
+                ProductionJobResponsibleHistory(
+                    production_job_id=job.id,
+                    previous_user_id=job.responsible_user_id,
+                    new_user_id=next_user_id,
+                    changed_by=user.id,
+                    reason=payload.reason,
+                )
+            )
+            job.responsible_user_id = next_user_id
+            changed = True
+
+    if not changed:
+        raise HTTPException(status_code=422, detail="No production job changes supplied")
+
+    order = db.get(Order, job.order_id)
+    if order is not None:
+        if job.status in {"in_production", "quality_control"}:
+            order.status = "in_production"
+        elif job.status == "completed":
+            order.status = "ready_for_pickup"
+
+    db.commit()
+    db.refresh(job)
+    return job
 
 
 @router.get("/employees", response_model=list[ProductionEmployeeResponse])
@@ -91,6 +182,17 @@ def create_order_production_job(
     )
     order.status = "waiting_for_production"
     db.add(job)
+    db.flush()
+    if payload.responsible_user_id is not None:
+        db.add(
+            ProductionJobResponsibleHistory(
+                production_job_id=job.id,
+                previous_user_id=None,
+                new_user_id=payload.responsible_user_id,
+                changed_by=user.id,
+                reason="Назначен при создании задания",
+            )
+        )
     try:
         db.commit()
         db.refresh(job)
