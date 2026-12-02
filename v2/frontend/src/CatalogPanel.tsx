@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { moduleAApi, type CatalogCategory, type CatalogCustomer, type CatalogProduct } from "./api";
 
-export default function CatalogPanel(props: { token: string; onCustomersChanged: () => Promise<void> }) {
+export default function CatalogPanel(props: { token: string; onCustomersChanged: () => Promise<void>; onProductsChanged: () => Promise<void> }) {
   const [customers, setCustomers] = useState<CatalogCustomer[]>([]);
   const [categories, setCategories] = useState<CatalogCategory[]>([]);
   const [products, setProducts] = useState<CatalogProduct[]>([]);
@@ -63,6 +63,7 @@ export default function CatalogPanel(props: { token: string; onCustomersChanged:
           description: String(data.get("product_description") ?? "").trim() || null,
           calculation_details: {},
         });
+        await props.onProductsChanged();
         setNotice("Товар добавлен.");
       }
       form.reset();
