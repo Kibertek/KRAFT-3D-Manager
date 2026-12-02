@@ -9,6 +9,10 @@ export type User = {
 };
 
 export type Customer = { id: number; name: string; phone: string | null; email: string | null; is_active: boolean };
+export type CatalogCustomer = Customer & { notes: string | null };
+export type CatalogCategory = { id: number; parent_id: number | null; name: string; description: string | null; sort_order: number; is_active: boolean };
+export type CatalogProduct = { id: number; sku: string; category_id: number | null; name: string; description: string | null; unit: string; calculation_details: Record<string, unknown>; is_active: boolean };
+
 
 export type OrderItem = {
   id: number;
@@ -117,6 +121,16 @@ export const authApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }, token),
+};
+
+
+export const moduleAApi = {
+  customers: (token: string) => request<CatalogCustomer[]>("/module-a/customers", {}, token),
+  createCustomer: (token: string, payload: { name: string; phone?: string | null; email?: string | null }) => request<CatalogCustomer>("/module-a/customers", { method: "POST", body: JSON.stringify(payload) }, token),
+  categories: (token: string) => request<CatalogCategory[]>("/module-a/categories", {}, token),
+  createCategory: (token: string, payload: { name: string; description?: string | null }) => request<CatalogCategory>("/module-a/categories", { method: "POST", body: JSON.stringify(payload) }, token),
+  products: (token: string) => request<CatalogProduct[]>("/module-a/products", {}, token),
+  createProduct: (token: string, payload: { sku: string; name: string; category_id?: number | null; description?: string | null; unit: string; calculation_details: Record<string, unknown> }) => request<CatalogProduct>("/module-a/products", { method: "POST", body: JSON.stringify(payload) }, token),
 };
 
 export const ordersApi = {
