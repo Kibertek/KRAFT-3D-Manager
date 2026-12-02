@@ -12,7 +12,11 @@ export default function App() {
   const [users, setUsers] = useState<User[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");\n  const [orders, setOrders] = useState<Order[]>([]);\n  const [selectedOrder, setSelectedOrder] = useState<OrderDetail | null>(null);\n  const [payments, setPayments] = useState<OrderPayment[]>([]);\n  const [orderBusy, setOrderBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [selectedOrder, setSelectedOrder] = useState<OrderDetail | null>(null);
+  const [payments, setPayments] = useState<OrderPayment[]>([]);
+  const [orderBusy, setOrderBusy] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -37,7 +41,16 @@ export default function App() {
     return () => { active = false; };
   }, [token]);
 
-  useEffect(() => {\n    if (!token || !user) return;\n    let active = true;\n    ordersApi.list(token).then((items) => { if (active) setOrders(items); }).catch((reason) => {\n      if (active) setError(reason instanceof Error ? reason.message : "Не удалось загрузить заказы");\n    });\n    return () => { active = false; };\n  }, [token, user?.id]);\n\n  async function acceptToken(accessToken: string) {
+  useEffect(() => {
+    if (!token || !user) return;
+    let active = true;
+    ordersApi.list(token).then((items) => { if (active) setOrders(items); }).catch((reason) => {
+      if (active) setError(reason instanceof Error ? reason.message : "Не удалось загрузить заказы");
+    });
+    return () => { active = false; };
+  }, [token, user?.id]);
+
+  async function acceptToken(accessToken: string) {
     sessionStorage.setItem(SESSION_KEY, accessToken);
     setToken(accessToken);
     const currentUser = await authApi.me(accessToken);
@@ -112,7 +125,63 @@ export default function App() {
     }
   }
 
-  async function handleCreateOrder(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    if (!token) return;\n    setOrderBusy(true); setError(""); setNotice("");\n    const form = event.currentTarget;\n    const data = new FormData(form);\n    try {\n      const created = await ordersApi.create(token, {\n        order_number: String(data.get("order_number") ?? "").trim(),\n        status: "new",\n        notes: String(data.get("notes") ?? "").trim() || undefined,\n        items: [{\n          name_snapshot: String(data.get("item_name") ?? "").trim(),\n          quantity: String(data.get("quantity") ?? "1"),\n          unit_price: String(data.get("unit_price") ?? "0"),\n          unit_snapshot: String(data.get("unit") ?? "шт").trim() || "шт",\n        }],\n      });\n      setOrders((current) => [created, ...current]);\n      setSelectedOrder(created);\n      setPayments([]);\n      setNotice(`Заказ ${created.order_number} создан.`);\n      form.reset();\n    } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось создать заказ"); }\n    finally { setOrderBusy(false); }\n  }\n\n  async function openOrder(orderId: number) {\n    if (!token) return;\n    setOrderBusy(true); setError("");\n    try {\n      const [detail, paymentRows] = await Promise.all([ordersApi.get(token, orderId), ordersApi.payments(token, orderId)]);\n      setSelectedOrder(detail); setPayments(paymentRows);\n    } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось открыть заказ"); }\n    finally { setOrderBusy(false); }\n  }\n\n  async function handleAddPayment(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    if (!token || !selectedOrder) return;\n    setOrderBusy(true); setError(""); setNotice("");\n    const form = event.currentTarget;\n    const data = new FormData(form);\n    try {\n      await ordersApi.addPayment(token, selectedOrder.id, {\n        amount: String(data.get("amount") ?? ""),\n        method: String(data.get("method") ?? "cash"),\n        note: String(data.get("payment_note") ?? "").trim() || undefined,\n      });\n      await openOrder(selectedOrder.id);\n      const refreshed = await ordersApi.list(token); setOrders(refreshed);\n      setNotice("Платёж зарегистрирован."); form.reset();\n    } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось зарегистрировать платёж"); }\n    finally { setOrderBusy(false); }\n  }\n\n  function logout() {
+  async function handleCreateOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token) return;
+    setOrderBusy(true); setError(""); setNotice("");
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    try {
+      const created = await ordersApi.create(token, {
+        order_number: String(data.get("order_number") ?? "").trim(),
+        status: "new",
+        notes: String(data.get("notes") ?? "").trim() || undefined,
+        items: [{
+          name_snapshot: String(data.get("item_name") ?? "").trim(),
+          quantity: String(data.get("quantity") ?? "1"),
+          unit_price: String(data.get("unit_price") ?? "0"),
+          unit_snapshot: String(data.get("unit") ?? "шт").trim() || "шт",
+        }],
+      });
+      setOrders((current) => [created, ...current]);
+      setSelectedOrder(created);
+      setPayments([]);
+      setNotice(`Заказ ${created.order_number} создан.`);
+      form.reset();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось создать заказ"); }
+    finally { setOrderBusy(false); }
+  }
+
+  async function openOrder(orderId: number) {
+    if (!token) return;
+    setOrderBusy(true); setError("");
+    try {
+      const [detail, paymentRows] = await Promise.all([ordersApi.get(token, orderId), ordersApi.payments(token, orderId)]);
+      setSelectedOrder(detail); setPayments(paymentRows);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось открыть заказ"); }
+    finally { setOrderBusy(false); }
+  }
+
+  async function handleAddPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token || !selectedOrder) return;
+    setOrderBusy(true); setError(""); setNotice("");
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    try {
+      await ordersApi.addPayment(token, selectedOrder.id, {
+        amount: String(data.get("amount") ?? ""),
+        method: String(data.get("method") ?? "cash"),
+        note: String(data.get("payment_note") ?? "").trim() || undefined,
+      });
+      await openOrder(selectedOrder.id);
+      const refreshed = await ordersApi.list(token); setOrders(refreshed);
+      setNotice("Платёж зарегистрирован."); form.reset();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось зарегистрировать платёж"); }
+    finally { setOrderBusy(false); }
+  }
+
+  function logout() {
     sessionStorage.removeItem(SESSION_KEY);
     setToken("");
     setUser(null);
@@ -225,7 +294,11 @@ export default function App() {
   );
 }
 
-function formatMoney(value: string) {\n  return new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", maximumFractionDigits: 2 }).format(Number(value));\n}\n\nfunction Field(props: { label: string; name: string; type?: string; placeholder?: string; required?: boolean; minLength?: number }) {
+function formatMoney(value: string) {
+  return new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", maximumFractionDigits: 2 }).format(Number(value));
+}
+
+function Field(props: { label: string; name: string; type?: string; placeholder?: string; required?: boolean; minLength?: number }) {
   return <label className="field"><span>{props.label}</span><input name={props.name} type={props.type ?? "text"} placeholder={props.placeholder} required={props.required} minLength={props.minLength} autoComplete={props.type === "password" ? "current-password" : undefined} /></label>;
 }
 
