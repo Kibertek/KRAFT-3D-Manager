@@ -66,5 +66,11 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute("""DELETE FROM role_permissions
         WHERE role_id IN (SELECT id FROM roles WHERE code IN ('admin','manager','operator','viewer'))""")
-    op.execute("DELETE FROM permissions")
+    op.execute("""DELETE FROM permissions WHERE code IN (
+        'users.read', 'users.create', 'users.manage_roles',
+        'customers.read', 'customers.write', 'products.read', 'products.write',
+        'orders.read', 'orders.write', 'production.read', 'production.write',
+        'inventory.read', 'inventory.write', 'finance.read', 'finance.write',
+        'settings.manage', 'audit.read'
+    )""")
     op.execute("DELETE FROM roles WHERE code IN ('admin','manager','operator','viewer')")
