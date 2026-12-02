@@ -1,9 +1,13 @@
 from fastapi import FastAPI
 
+from app.api.routes.auth_router import auth_router
+
 app = FastAPI(
     title="KRAFT 3D Manager API",
     version="0.1.0",
 )
+
+app.include_router(auth_router, prefix="/api/v1")
 
 
 @app.get("/health", tags=["system"])
