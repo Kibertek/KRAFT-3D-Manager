@@ -189,7 +189,17 @@ def fail_print_session(
         raise HTTPException(status_code=422, detail="Failure reason is required")
     session.status = "failed"
     session.failure_reason = reason
+    session.actual_minutes = payload.actual_minutes
     session.ended_at = datetime.now(timezone.utc)
+    for material in payload.materials:
+        name = material.material_name.strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="Material name is required")
+        db.add(ProductionSessionMaterial(
+            production_session_id=session.id,
+            material_name=name,
+            consumed_grams=material.consumed_grams,
+        ))
     db.commit()
     db.refresh(session)
     return session
