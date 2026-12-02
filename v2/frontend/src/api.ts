@@ -42,6 +42,8 @@ export type Order = {
 export type OrderDetail = Order & { items: OrderItem[] };
 
 export type ProductionEmployee = { id: number; display_name: string };
+export type ProductionPrinter = { id: number; name: string; is_active: boolean; created_at: string };
+export type ProductionSession = { id: number; production_batch_id: number; printer_id: number; operator_user_id: number; status: "printing" | "completed" | "failed"; estimated_minutes: number | null; actual_minutes: number | null; started_at: string; ended_at: string | null; failure_reason: string | null };
 
 export type ProductionResponsibleHistory = { id: number; production_job_id: number; previous_user_id: number | null; new_user_id: number | null; changed_by: number | null; reason: string | null; changed_at: string };
 
@@ -119,6 +121,12 @@ export const authApi = {
 export const ordersApi = {
   customers: (token: string) => request<Customer[]>("/module-b/customers", {}, token),
   productionEmployees: (token: string) => request<ProductionEmployee[]>("/production/employees", {}, token),
+  printers: (token: string) => request<ProductionPrinter[]>("/production/printers", {}, token),
+  createPrinter: (token: string, name: string) => request<ProductionPrinter>("/production/printers", { method: "POST", body: JSON.stringify({ name }) }, token),
+  productionSessions: (token: string, jobId: number) => request<ProductionSession[]>("/production/jobs/" + jobId + "/sessions", {}, token),
+  startProductionSession: (token: string, jobId: number, payload: { order_item_id: number; printer_id: number; operator_user_id: number; estimated_minutes?: number }) => request<ProductionSession>("/production/jobs/" + jobId + "/sessions", { method: "POST", body: JSON.stringify(payload) }, token),
+  finishProductionSession: (token: string, sessionId: number, payload: { actual_minutes: number; materials: { material_name: string; consumed_grams: string }[] }) => request<ProductionSession>("/production/sessions/" + sessionId + "/finish", { method: "POST", body: JSON.stringify(payload) }, token),
+  failProductionSession: (token: string, sessionId: number, failure_reason: string) => request<ProductionSession>("/production/sessions/" + sessionId + "/fail", { method: "POST", body: JSON.stringify({ failure_reason }) }, token),
   productionJob: (token: string, orderId: number) =>
     request<ProductionJob>(`/production/orders/${orderId}/job`, {}, token),
   updateProductionJob: (token: string, jobId: number, payload: { status?: string; responsible_user_id?: number | null; reason?: string }) =>
