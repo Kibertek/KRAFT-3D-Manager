@@ -32,6 +32,7 @@ from app.schemas.module_b import (
     OrderItemResponse,
     OrderPaymentCreate,
     OrderPaymentResponse,
+    OrderPaymentSummaryResponse,
     OrderResponse,
     PaymentRefundResponse,
     RefundCreate,
@@ -39,6 +40,7 @@ from app.schemas.module_b import (
 from app.services.module_b import (
     allocate_customer_advance,
     record_order_payment,
+    order_payment_summary,
     refund_customer_advance,
     refund_order_payment,
     refresh_order_total,
@@ -309,6 +311,21 @@ def list_order_payments(
             .order_by(OrderPayment.created_at, OrderPayment.id)
         )
     )
+
+
+@router.get(
+    "/orders/{order_id}/payment-summary",
+    response_model=OrderPaymentSummaryResponse,
+)
+def get_order_payment_summary(
+    order_id: int,
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Decimal | str]:
+    try:
+        return order_payment_summary(db, order_id)
+    except ValueError as error:
+        raise _service_error(error) from error
 
 
 @router.post(
