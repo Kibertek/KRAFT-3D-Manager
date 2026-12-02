@@ -26,24 +26,24 @@ from app.schemas.module_b import (
     AdvanceResponse,
     CustomerResponse,
     OrderCreate,
-    OrderItemsReplace,
-    OrderUpdate,
     OrderDetailResponse,
     OrderItemResponse,
+    OrderItemsReplace,
     OrderPaymentCreate,
     OrderPaymentResponse,
     OrderPaymentSummaryResponse,
     OrderResponse,
+    OrderUpdate,
     PaymentRefundResponse,
     RefundCreate,
 )
 from app.services.module_b import (
     allocate_customer_advance,
-    record_order_payment,
     order_payment_summary,
+    record_order_payment,
+    refresh_order_total,
     refund_customer_advance,
     refund_order_payment,
-    refresh_order_total,
 )
 
 router = APIRouter(prefix="/module-b", tags=["orders and payments"])
