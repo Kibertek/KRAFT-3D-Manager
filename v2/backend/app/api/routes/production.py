@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.db.models import Order, ProductionJob, User
-from app.schemas.module_d import ProductionJobCreate, ProductionJobResponse
+from app.schemas.module_d import (\n    ProductionEmployeeResponse,\n    ProductionJobCreate,\n    ProductionJobResponse,\n)
 
 router = APIRouter(prefix="/production", tags=["production"])
 
