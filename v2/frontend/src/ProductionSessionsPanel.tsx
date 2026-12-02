@@ -97,7 +97,7 @@ export default function ProductionSessionsPanel({ token, job, items, employees, 
         <label className="field"><span>Оператор</span><select value={operatorId} onChange={(e) => setOperatorId(e.target.value)}>{employees.map((employee) => <option value={employee.id} key={employee.id}>{employee.display_name}</option>)}</select></label>
         <label className="field"><span>Оценка, мин</span><input type="number" min="1" value={estimate} onChange={(e) => setEstimate(e.target.value)} placeholder="Из слайсера" /></label>
       </div>
-      <button className="secondary-button" type="button" disabled={busy || !itemId || !printerId || !operatorId || ["completed", "canceled"].includes(job.status)} onClick={() => void start()}>Запустить печать</button>
+      <button className="secondary-button" type="button" disabled={busy || !itemId || !printerId || !operatorId || !["ready", "in_production"].includes(job.status)} onClick={() => void start()}>Запустить печать</button>
     </>}
     {sessions.map((session) => <div className="production-session-card" key={session.id}>
       <div className="production-session-title"><strong>{"Сессия #" + session.id}</strong><span>{session.status === "printing" ? "Печатается" : session.status === "completed" ? "Завершена" : "Неудачная"}</span></div>
