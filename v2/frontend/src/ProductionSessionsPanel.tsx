@@ -7,9 +7,10 @@ type Props = {
   items: OrderItem[];
   employees: ProductionEmployee[];
   currentUserId: number | null;
+  onJobChange: (job: ProductionJob) => void;
 };
 
-export default function ProductionSessionsPanel({ token, job, items, employees, currentUserId }: Props) {
+export default function ProductionSessionsPanel({ token, job, items, employees, currentUserId, onJobChange }: Props) {
   const [printers, setPrinters] = useState<ProductionPrinter[]>([]);
   const [sessions, setSessions] = useState<ProductionSession[]>([]);
   const [printerName, setPrinterName] = useState("");
@@ -54,6 +55,7 @@ export default function ProductionSessionsPanel({ token, job, items, employees, 
         operator_user_id: Number(operatorId), estimated_minutes: estimate ? Number(estimate) : undefined,
       });
       await refresh();
+      onJobChange(await ordersApi.productionJob(token, job.order_id));
     } catch (e) { setError(e instanceof Error ? e.message : "Не удалось запустить печать"); }
     finally { setBusy(false); }
   }
