@@ -1,13 +1,13 @@
 import { FormEvent, useEffect, useState } from "react";
-import { authApi, ordersApi, type Customer, type Order, type OrderDetail, type OrderPayment, type CustomerAdvance, type ProductionEmployee, type ProductionJob, type ProductionResponsibleHistory, type User } from "./api";
+import { authApi, ordersApi, moduleAApi, type Customer, type CatalogProduct, type Order, type OrderDetail, type OrderPayment, type CustomerAdvance, type ProductionEmployee, type ProductionJob, type ProductionResponsibleHistory, type User } from "./api";
 import ProductionSessionsPanel from "./ProductionSessionsPanel";
 import CatalogPanel from "./CatalogPanel";
 
 type AuthMode = "login" | "bootstrap";
 
 const SESSION_KEY = "kraft3d.access_token";
-type DraftLine = { id: number; name: string; quantity: string; price: string; unit: string };
-const createDraftLine = (id: number): DraftLine => ({ id, name: "", quantity: "1", price: "0.00", unit: "шт" });
+type DraftLine = { id: number; productId: string; name: string; quantity: string; price: string; unit: string };
+const createDraftLine = (id: number): DraftLine => ({ id, productId: "", name: "", quantity: "1", price: "0.00", unit: "шт" });
 
 export default function App() {
   const [mode, setMode] = useState<AuthMode>("login");
@@ -19,6 +19,7 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<CatalogProduct[]>([]);
   const [draftLines, setDraftLines] = useState<DraftLine[]>([createDraftLine(1)]);
   const [nextLineId, setNextLineId] = useState(2);
   const [selectedOrder, setSelectedOrder] = useState<OrderDetail | null>(null);
@@ -59,7 +60,7 @@ export default function App() {
   useEffect(() => {
     if (!token || !user) return;
     let active = true;
-    Promise.all([ordersApi.list(token), ordersApi.customers(token), ordersApi.productionEmployees(token)]).then(([items, customerRows, employeeRows]) => { if (active) { setOrders(items); setCustomers(customerRows); setProductionEmployees(employeeRows); } }).catch((reason) => {
+    Promise.all([ordersApi.list(token), ordersApi.customers(token), ordersApi.productionEmployees(token), moduleAApi.products(token)]).then(([items, customerRows, employeeRows, productRows]) => { if (active) { setOrders(items); setCustomers(customerRows); setProductionEmployees(employeeRows); setCatalogProducts(productRows); } }).catch((reason) => {
       if (active) setError(reason instanceof Error ? reason.message : "Не удалось загрузить заказы");
     });
     return () => { active = false; };
@@ -160,6 +161,8 @@ export default function App() {
         status: "new",
         notes: String(data.get("notes") ?? "").trim() || undefined,
         items: validLines.map((line) => ({
+          product_id: line.productId ? Number(line.productId) : null,
+          sku_snapshot: line.productId ? catalogProducts.find((product) => product.id === Number(line.productId))?.sku ?? null : null,
           name_snapshot: line.name.trim(),
           quantity: line.quantity,
           unit_price: line.price,
@@ -359,7 +362,6 @@ export default function App() {
               <Field label="Пароль" name="password" type="password" placeholder="Не менее 12 символов" minLength={mode === "bootstrap" ? 12 : 1} required />
               {mode === "bootstrap" && <Field label="Токен первичной настройки" name="bootstrap_token" type="password" placeholder="Токен из серверной конфигурации" minLength={24} required />}
               {error && <div className="message error" role="alert">{error}</div>}
-        <CatalogPanel token={token} onCustomersChanged={async () => { setCustomers(await ordersApi.customers(token)); }} />
               {notice && <div className="message success" role="status">{notice}</div>}
               <button className="primary-button" type="submit" disabled={busy}>
                 {busy ? "Подождите…" : mode === "login" ? "Войти" : "Создать администратора"}
@@ -427,6 +429,7 @@ export default function App() {
           </section>
           </>
         )}
+        <CatalogPanel token={token} onCustomersChanged={async () => { setCustomers(await ordersApi.customers(token)); }} onProductsChanged={async () => { setCatalogProducts(await moduleAApi.products(token)); }} />
         <section className="panel orders-panel">
           <div className="panel-heading"><div><p className="eyebrow">МОДУЛЬ 02</p><h2>Заказы и оплаты</h2></div><span className="panel-tag">{orders.length} ЗАКАЗОВ</span></div>
           <form className="order-create-form" onSubmit={handleCreateOrder}>
@@ -436,6 +439,7 @@ export default function App() {
             <div className="order-lines-editor">
               <div className="order-lines-title"><strong>Позиции заказа</strong><button className="text-button" type="button" onClick={() => { setDraftLines((current) => [...current, createDraftLine(nextLineId)]); setNextLineId((id) => id + 1); }}>+ Добавить позицию</button></div>
               {draftLines.map((line, index) => <div className="draft-line" key={line.id}>
+                <label className="field"><span>Товар из каталога</span><select value={line.productId} onChange={(event) => { const selected = catalogProducts.find((product) => product.id === Number(event.target.value)); setDraftLines((current) => current.map((item) => item.id === line.id ? { ...item, productId: event.target.value, name: selected?.name ?? "", unit: selected?.unit ?? "шт" } : item)); }}><option value="">Ручная позиция</option>{catalogProducts.filter((product) => product.is_active).map((product) => <option value={product.id} key={product.id}>{product.sku} · {product.name}</option>)}</select></label>
                 <label className="field"><span>Наименование {index + 1}</span><input value={line.name} onChange={(event) => updateDraftLine(line.id, "name", event.target.value)} placeholder="Название изделия" /></label>
                 <label className="field"><span>Кол-во</span><input type="number" min="0.001" step="0.001" value={line.quantity} onChange={(event) => updateDraftLine(line.id, "quantity", event.target.value)} /></label>
                 <label className="field"><span>Цена, ₽</span><input type="number" min="0" step="0.01" value={line.price} onChange={(event) => updateDraftLine(line.id, "price", event.target.value)} /></label>
