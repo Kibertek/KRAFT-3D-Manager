@@ -26,6 +26,10 @@ class AdminCreateUserRequest(BaseModel):
     role_code: str = Field(min_length=1, max_length=64)
 
 
+class AdminUpdateUserRoleRequest(BaseModel):
+    role_code: str = Field(min_length=1, max_length=64)
+
+
 class UserResponse(BaseModel):
     id: int
     email: EmailStr
