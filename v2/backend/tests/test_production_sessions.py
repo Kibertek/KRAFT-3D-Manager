@@ -8,6 +8,7 @@ from app.main import app
 from app.schemas.module_d import (
     ProductionSessionFail,
     ProductionSessionFinish,
+    QualityControlInspectionCreate,
     SessionMaterialInput,
 )
 
@@ -47,3 +48,22 @@ def test_failed_session_can_record_actual_time_and_material() -> None:
     )
     assert payload.actual_minutes == 37
     assert payload.materials[0].consumed_grams == Decimal("4.25")
+
+
+def test_quality_control_requires_nonnegative_nonzero_quantities() -> None:
+    with pytest.raises(ValidationError):
+        QualityControlInspectionCreate(accepted_quantity="-0.1", rejected_quantity="1")
+    with pytest.raises(ValidationError):
+        QualityControlInspectionCreate(accepted_quantity="0", rejected_quantity="0")
+    payload = QualityControlInspectionCreate(
+        accepted_quantity="2", rejected_quantity="1", note="Один дефект"
+    )
+    assert payload.accepted_quantity == Decimal(2)
+    assert payload.rejected_quantity == Decimal(1)
+
+
+def test_quality_control_routes_require_authentication() -> None:
+    assert client.get("/api/v1/production/jobs/1/quality-control").status_code == 401
+    assert client.post("/api/v1/production/sessions/1/quality-control", json={
+        "accepted_quantity": "1", "rejected_quantity": "0",
+    }).status_code == 401

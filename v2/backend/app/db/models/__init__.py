@@ -30,6 +30,7 @@ from app.db.models.module_d import (
     ProductionPrinter,
     ProductionSession,
     ProductionSessionMaterial,
+    ProductionQualityInspection,
 )
 
 __all__ = [
@@ -38,5 +39,5 @@ __all__ = [
     "OrderPayment", "OrderPaymentRefund", "Permission", "Product", "ProductCategory",
     "ProductExternalIdentifier", "ProductFile", "ProductionBatch", "ProductionJob",
     "ProductionJobResponsibleHistory", "ProductionPrinter", "ProductionSession",
-    "ProductionSessionMaterial", "Role", "RolePermission", "User", "UserRole",
+    "ProductionSessionMaterial", "ProductionQualityInspection", "Role", "RolePermission", "User", "UserRole",
 ]

@@ -128,3 +128,27 @@ class ProductionSessionMaterial(Base):
     material_name: Mapped[str] = mapped_column(String(160))
     consumed_grams: Mapped[Decimal] = mapped_column(Numeric(12, 3))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+class ProductionQualityInspection(Base):
+    __tablename__ = "production_quality_inspections"
+    __table_args__ = (
+        UniqueConstraint("production_session_id", name="uq_quality_inspection_session"),
+        CheckConstraint(
+            "accepted_quantity >= 0 AND rejected_quantity >= 0 "
+            "AND accepted_quantity + rejected_quantity > 0",
+            name="ck_quality_inspection_quantities",
+        ),
+        Index("ix_quality_inspections_controller_inspected", "controller_user_id", "inspected_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    production_session_id: Mapped[int] = mapped_column(
+        ForeignKey("production_sessions.id", ondelete="RESTRICT")
+    )
+    controller_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    accepted_quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    rejected_quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    note: Mapped[str | None] = mapped_column(Text)
+    inspected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

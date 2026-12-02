@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class ProductionJobCreate(BaseModel):
@@ -100,3 +100,27 @@ class ProductionSessionResponse(BaseModel):
     started_at: datetime
     ended_at: datetime | None
     failure_reason: str | None
+
+class QualityControlInspectionCreate(BaseModel):
+    accepted_quantity: Decimal = Field(ge=0, max_digits=12, decimal_places=3)
+    rejected_quantity: Decimal = Field(ge=0, max_digits=12, decimal_places=3)
+    note: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def quantities_must_be_positive(self):
+        if self.accepted_quantity + self.rejected_quantity <= 0:
+            raise ValueError("At least one inspected item is required")
+        return self
+
+
+class QualityControlQueueItem(BaseModel):
+    session_id: int
+    production_batch_id: int
+    product_name: str
+    produced_quantity: Decimal
+    operator_user_id: int
+    accepted_quantity: Decimal | None
+    rejected_quantity: Decimal | None
+    controller_user_id: int | None
+    note: str | None
+    inspected_at: datetime | None
