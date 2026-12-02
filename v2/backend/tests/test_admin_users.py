@@ -14,9 +14,9 @@ def _login(email: str, password: str) -> str:
 
 def test_admin_user_management_flow() -> None:
     settings = get_settings()
-    admin_email = "ci-admin@kraft3d.test"
+    admin_email = "ci-admin@example.com"
     admin_password = "AdminPassword123!"
-    operator_email = "ci-operator@kraft3d.test"
+    operator_email = "ci-operator@example.com"
     operator_password = "OperatorPassword123!"
 
     # Bootstrap is allowed only once and rejects an incorrect secret.
@@ -83,7 +83,7 @@ def test_admin_user_management_flow() -> None:
         "/api/v1/auth/users",
         headers=admin_headers,
         json={
-            "email": "ci-unknown-role@kraft3d.test",
+            "email": "ci-unknown-role@example.com",
             "password": operator_password,
             "display_name": "Unknown Role",
             "role_code": "not-a-role",
@@ -103,7 +103,7 @@ def test_admin_user_management_flow() -> None:
             "/api/v1/auth/users",
             headers=operator_headers,
             json={
-                "email": "ci-forbidden@kraft3d.test",
+                "email": "ci-forbidden@example.com",
                 "password": operator_password,
                 "display_name": "Forbidden",
                 "role_code": "viewer",
