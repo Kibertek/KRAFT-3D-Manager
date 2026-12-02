@@ -23,7 +23,7 @@ from app.db.models.module_b import (
     OrderPayment,
     OrderPaymentRefund,
 )
-from app.db.models.module_d import ProductionJob
+from app.db.models.module_d import ProductionJob, ProductionJobResponsibleHistory
 
 __all__ = [
     "AppSetting",
@@ -44,6 +44,7 @@ __all__ = [
     "ProductExternalIdentifier",
     "ProductFile",
     "ProductionJob",
+    "ProductionJobResponsibleHistory",
     "Role",
     "RolePermission",
     "User",
