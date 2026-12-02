@@ -4,6 +4,62 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class OrderItemCreate(BaseModel):
+    product_id: int | None = None
+    sku_snapshot: str | None = Field(default=None, max_length=80)
+    name_snapshot: str | None = Field(default=None, min_length=1, max_length=240)
+    unit_snapshot: str = Field(default="шт", min_length=1, max_length=24)
+    quantity: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
+    unit_price: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+
+
+class OrderCreate(BaseModel):
+    order_number: str = Field(min_length=1, max_length=40)
+    customer_id: int | None = None
+    status: str = Field(default="draft", pattern="^(draft|new)$")
+    due_at: datetime | None = None
+    planned_production_end_at: datetime | None = None
+    notes: str | None = None
+    items: list[OrderItemCreate] = Field(min_length=1)
+
+
+class OrderItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    order_id: int
+    product_id: int | None
+    sku_snapshot: str | None
+    name_snapshot: str
+    unit_snapshot: str
+    quantity: Decimal
+    unit_price: Decimal
+    line_total: Decimal
+    created_at: datetime
+    updated_at: datetime
+
+
+class OrderResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    order_number: str
+    customer_id: int | None
+    status: str
+    payment_status: str
+    total_amount: Decimal
+    due_at: datetime | None
+    planned_production_end_at: datetime | None
+    notes: str | None
+    created_by: int | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class OrderDetailResponse(OrderResponse):
+    items: list[OrderItemResponse]
+
+
 class OrderPaymentCreate(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     method: str = Field(min_length=1, max_length=32)
