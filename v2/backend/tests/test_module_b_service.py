@@ -4,6 +4,7 @@ import pytest
 
 from app.services.module_b import (
     net_order_funds,
+    payment_refundable_amount,
     payment_status,
     payment_summary_values,
     record_order_payment,
@@ -52,6 +53,20 @@ def test_overpayment_is_excluded_from_order_funds_until_advance_allocation() -> 
     # Allocating that 20 to a different order applies it there once.
     assert net_order_funds(Decimal("0.00"), Decimal("0.00"), Decimal("20.00")) == Decimal("20.00")
 
+
+@pytest.mark.parametrize(
+    ("payment", "refunded", "advance", "expected"),
+    [
+        (Decimal("120.00"), Decimal("0.00"), Decimal("20.00"), Decimal("100.00")),
+        (Decimal("120.00"), Decimal("5.00"), Decimal("20.00"), Decimal("95.00")),
+        (Decimal("100.00"), Decimal("100.00"), Decimal("0.00"), Decimal("0.00")),
+        (Decimal("100.00"), Decimal("90.00"), Decimal("20.00"), Decimal("0.00")),
+    ],
+)
+def test_payment_refundable_amount_excludes_refunds_and_customer_advance(
+    payment: Decimal, refunded: Decimal, advance: Decimal, expected: Decimal
+) -> None:
+    assert payment_refundable_amount(payment, refunded, advance) == expected
 
 
 @pytest.mark.parametrize(
