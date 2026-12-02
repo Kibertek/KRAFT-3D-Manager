@@ -4,6 +4,16 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class CustomerResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    phone: str | None
+    email: str | None
+    is_active: bool
+
+
 class OrderItemCreate(BaseModel):
     product_id: int | None = None
     sku_snapshot: str | None = Field(default=None, max_length=80)
