@@ -1,0 +1,31 @@
+from app.db.models.module_a import (
+    AppSetting,
+    AuditLog,
+    Customer,
+    FileRegistry,
+    Permission,
+    Product,
+    ProductCategory,
+    ProductExternalIdentifier,
+    ProductFile,
+    Role,
+    RolePermission,
+    User,
+    UserRole,
+)
+
+__all__ = [
+    "AppSetting",
+    "AuditLog",
+    "Customer",
+    "FileRegistry",
+    "Permission",
+    "Product",
+    "ProductCategory",
+    "ProductExternalIdentifier",
+    "ProductFile",
+    "Role",
+    "RolePermission",
+    "User",
+    "UserRole",
+]
