@@ -402,7 +402,7 @@ export default function App() {
                       <button className="secondary-button" type="submit" disabled={orderBusy}>Вернуть остаток</button>
                     </form>
                   </div>) : <p className="form-hint">Доступных авансов нет.</p>}
-                </section>
+                </section>}
                 <form className="payment-form" onSubmit={handleAddPayment}>
                   <Field label="Сумма, ₽" name="amount" type="number" placeholder="0.00" required />
                   <label className="field"><span>Способ</span><select name="method" defaultValue="cash"><option value="cash">Наличные</option><option value="bank_transfer">Перевод</option><option value="card">Карта</option><option value="other">Другое</option></select></label>
