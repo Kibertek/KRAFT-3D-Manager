@@ -162,3 +162,23 @@ button:disabled { opacity: .6; cursor: wait; }
 .production-history { display: grid; gap: 7px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .production-history > strong { color: var(--text); font-size: 12px; }
 .production-history p { font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+
+.catalog-panel { margin-bottom: 24px; }
+.catalog-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 20px; }
+.catalog-section { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 11px; background: #171a21; }
+.catalog-section h3 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 14px; font-size: 15px; }
+.catalog-section h3 span { color: var(--muted); font-size: 11px; font-weight: 500; }
+.catalog-form { display: grid; gap: 11px; }
+.catalog-form .primary-button { justify-self: start; }
+.catalog-form select { width: 100%; min-height: 42px; padding: 0 10px; border: 1px solid #343741; border-radius: 9px; background: #1b1e26; color: #f3f4f6; }
+.catalog-form select:focus { border-color: var(--accent); outline: none; }
+.catalog-list { display: grid; margin-top: 15px; }
+.catalog-row { display: grid; gap: 5px; padding: 10px 0; border-top: 1px solid var(--line); min-width: 0; }
+.catalog-row strong { overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.catalog-row small { overflow-wrap: anywhere; color: var(--muted); font-size: 10px; }
+.catalog-products { grid-column: 1 / -1; }
+.catalog-products .catalog-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.catalog-products .catalog-form .primary-button { grid-column: 1 / -1; }
+.catalog-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; color: var(--muted); font-size: 11px; }
+@media (max-width: 760px) { .catalog-columns { grid-template-columns: 1fr; } .catalog-products { grid-column: auto; } }
+@media (max-width: 560px) { .catalog-products .catalog-form { grid-template-columns: 1fr; } .catalog-products .catalog-form .primary-button { grid-column: auto; } .catalog-footer { align-items: flex-start; flex-direction: column; } .catalog-form .primary-button { width: 100%; } }
