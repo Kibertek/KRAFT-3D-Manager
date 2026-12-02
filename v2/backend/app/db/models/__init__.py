@@ -13,12 +13,30 @@ from app.db.models.module_a import (
     User,
     UserRole,
 )
+from app.db.models.module_b import (
+    CustomerAdvance,
+    CustomerAdvanceAllocation,
+    CustomerAdvanceRefund,
+    FinanceTransaction,
+    Order,
+    OrderItem,
+    OrderPayment,
+    OrderPaymentRefund,
+)
 
 __all__ = [
     "AppSetting",
     "AuditLog",
     "Customer",
+    "CustomerAdvance",
+    "CustomerAdvanceAllocation",
+    "CustomerAdvanceRefund",
     "FileRegistry",
+    "FinanceTransaction",
+    "Order",
+    "OrderItem",
+    "OrderPayment",
+    "OrderPaymentRefund",
     "Permission",
     "Product",
     "ProductCategory",
