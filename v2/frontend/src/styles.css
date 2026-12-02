@@ -143,3 +143,11 @@ button:disabled { opacity: .6; cursor: wait; }
 .advance-card-heading b { color: var(--accent); }
 .advance-card .inline-finance-form { grid-template-columns: minmax(110px, .7fr) minmax(150px, 1.4fr) auto; }
 @media (max-width: 700px) { .inline-finance-form, .advance-card .inline-finance-form { grid-template-columns: 1fr; } .inline-finance-form .secondary-button { justify-self: start; } }
+
+.production-job-panel { margin: 18px 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #1b1e26; }
+.production-job-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.production-job-heading .subheading { margin: 0; }
+.production-job-summary { display: grid; gap: 8px; margin-top: 12px; }
+.production-job-summary p { margin: 0; color: var(--muted); font-size: 12px; }
+.production-job-summary strong { color: var(--text); }
+.production-job-summary .secondary-button { justify-self: start; margin-top: 4px; }
