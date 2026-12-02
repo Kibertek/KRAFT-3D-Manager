@@ -120,7 +120,7 @@ export default function App() {
             <button className="text-button" type="button" onClick={() => { setMode(mode === "login" ? "bootstrap" : "login"); setError(""); setNotice(""); }}>
               {mode === "login" ? "Первый запуск? Создать администратора" : "Вернуться ко входу"}
             </button>
-            <p className="security-note"><span className="security-dot" /> Защищённое подключение к API</p>
+            <p className="security-note"><span className="security-dot" /> Авторизация через API</p>
           </div>
         </section>
       </main>
