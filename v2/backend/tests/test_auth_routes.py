@@ -23,3 +23,16 @@ def test_admin_user_list_requires_authentication() -> None:
 def test_admin_role_update_requires_authentication() -> None:
     response = client.put("/api/v1/auth/users/1/role", json={"role_code": "operator"})
     assert response.status_code == 401
+
+
+def test_module_b_payment_creation_requires_authentication() -> None:
+    response = client.post(
+        "/api/v1/module-b/orders/1/payments",
+        json={"amount": "10.00", "method": "cash"},
+    )
+    assert response.status_code == 401
+
+
+def test_module_b_advance_list_requires_authentication() -> None:
+    response = client.get("/api/v1/module-b/customers/1/advances")
+    assert response.status_code == 401
