@@ -17,6 +17,11 @@ from app.db.models import (
 ZERO = Decimal("0.00")
 
 
+def net_order_funds(payment_total: Decimal, advance_total: Decimal, allocations: Decimal) -> Decimal:
+    """Count only funds applied to orders, excluding overpayment held as customer advance."""
+    return payment_total - advance_total + allocations
+
+
 def payment_status(total: Decimal, net_received: Decimal) -> str:
     """Return the order payment state from the order total and net applied funds."""
     if net_received <= ZERO:
@@ -294,4 +299,4 @@ def _net_received(db: Session, order_id: int) -> Decimal:
             CustomerAdvanceAllocation.order_id == order_id
         )
     ) or ZERO
-    return payments - advances + allocations
+    return net_order_funds(payments, advances, allocations)
