@@ -1,7 +1,7 @@
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ from app.core.security import create_access_token, hash_password, verify_passwor
 from app.db.models import Role, User, UserRole
 from app.schemas.auth import (
     AdminCreateUserRequest,
+    AdminUpdateUserRoleRequest,
     BootstrapAdminRequest,
     LoginRequest,
     TokenResponse,
@@ -107,6 +108,15 @@ def get_me(user: User = Depends(get_current_user), db: Session = Depends(get_db)
     return _user_response(db, user)
 
 
+@router.get("/users", response_model=list[UserResponse])
+def list_users(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> list[UserResponse]:
+    users = list(db.scalars(select(User).order_by(User.id)))
+    return [_user_response(db, user) for user in users]
+
+
 @router.post("/users", response_model=UserResponse, status_code=201)
 def create_user(
     payload: AdminCreateUserRequest,
@@ -131,5 +141,44 @@ def create_user(
         db.rollback()
         raise HTTPException(status_code=409, detail="User already exists")
 
+    db.refresh(user)
+    return _user_response(db, user)
+
+
+@router.put("/users/{user_id}/role", response_model=UserResponse)
+def update_user_role(
+    user_id: int,
+    payload: AdminUpdateUserRoleRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> UserResponse:
+    db.execute(text("SELECT pg_advisory_xact_lock(7319042027)"))
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    new_role = db.scalar(select(Role).where(Role.code == payload.role_code))
+    if new_role is None:
+        raise HTTPException(status_code=400, detail="Unknown role")
+
+    current_role_codes = set(
+        db.scalars(
+            select(Role.code)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .where(UserRole.user_id == user.id)
+        )
+    )
+    if "admin" in current_role_codes and new_role.code != "admin":
+        admin_count = db.scalar(
+            select(func.count(func.distinct(UserRole.user_id)))
+            .join(Role, Role.id == UserRole.role_id)
+            .where(Role.code == "admin")
+        )
+        if admin_count <= 1:
+            raise HTTPException(status_code=409, detail="Cannot remove the last administrator")
+
+    db.execute(delete(UserRole).where(UserRole.user_id == user.id))
+    db.add(UserRole(user_id=user.id, role_id=new_role.id, assigned_by=admin.id))
+    db.commit()
     db.refresh(user)
     return _user_response(db, user)
