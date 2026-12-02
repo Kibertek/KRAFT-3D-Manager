@@ -74,10 +74,10 @@ def bootstrap_admin(payload: BootstrapAdminRequest, db: Session = Depends(get_db
         password_hash=hash_password(payload.password),
         display_name=payload.display_name.strip(),
     )
-    db.add(user)
-    db.flush()
-    db.add(UserRole(user_id=user.id, role_id=admin_role.id, assigned_by=user.id))
     try:
+        db.add(user)
+        db.flush()
+        db.add(UserRole(user_id=user.id, role_id=admin_role.id, assigned_by=user.id))
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -123,10 +123,10 @@ def create_user(
         password_hash=hash_password(payload.password),
         display_name=payload.display_name.strip(),
     )
-    db.add(user)
-    db.flush()
-    db.add(UserRole(user_id=user.id, role_id=role.id, assigned_by=admin.id))
     try:
+        db.add(user)
+        db.flush()
+        db.add(UserRole(user_id=user.id, role_id=role.id, assigned_by=admin.id))
         db.commit()
     except IntegrityError:
         db.rollback()
