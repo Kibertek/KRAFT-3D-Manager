@@ -694,7 +694,7 @@ function orderStatusLabel(status: string) {
 }
 
 function paymentStatusLabel(status: string) {
-  const labels: Record<string, string> = { unpaid: "Не оплачено", partially_paid: "Частично оплачено", paid: "Оплачено", overpaid: "Переплата" };
+  const labels: Record<string, string> = { unpaid: "Не оплачено", partially_paid: "Частично оплачено", paid: "Оплачено", overpaid: "Переплата", refunded: "Возвращено" };
   return labels[status] ?? status;
 }
 
