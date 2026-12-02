@@ -25,6 +25,7 @@ from app.schemas.module_b import (
     AdvanceResponse,
     CustomerResponse,
     OrderCreate,
+    OrderUpdate,
     OrderDetailResponse,
     OrderItemResponse,
     OrderPaymentCreate,
@@ -156,6 +157,43 @@ def get_order(
     order = db.get(Order, order_id)
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
+    items = list(
+        db.scalars(
+            select(OrderItem).where(OrderItem.order_id == order_id).order_by(OrderItem.id)
+        )
+    )
+    return OrderDetailResponse(
+        **OrderResponse.model_validate(order).model_dump(),
+        items=[OrderItemResponse.model_validate(item) for item in items],
+    )
+
+
+@router.patch("/orders/{order_id}", response_model=OrderDetailResponse)
+def update_order(
+    order_id: int,
+    payload: OrderUpdate,
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OrderDetailResponse:
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    changes = payload.model_dump(exclude_unset=True)
+    if "status" in changes:
+        if changes["status"] is None:
+            raise HTTPException(status_code=422, detail="Order status cannot be null")
+        order.status = changes["status"]
+    if "customer_id" in changes:
+        customer_id = changes["customer_id"]
+        if customer_id is not None and db.get(Customer, customer_id) is None:
+            raise HTTPException(status_code=404, detail="Customer not found")
+        order.customer_id = customer_id
+    if "notes" in changes:
+        order.notes = changes["notes"]
+
+    db.commit()
+    db.refresh(order)
     items = list(
         db.scalars(
             select(OrderItem).where(OrderItem.order_id == order_id).order_by(OrderItem.id)
