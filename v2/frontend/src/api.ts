@@ -44,6 +44,15 @@ export type Order = {
 };
 
 export type OrderDetail = Order & { items: OrderItem[] };
+export type OrderItemDraftPayload = {
+  item_id?: number;
+  product_id?: number | null;
+  sku_snapshot?: string | null;
+  name_snapshot: string;
+  unit_snapshot: string;
+  quantity: string;
+  unit_price: string;
+};
 
 export type ProductionEmployee = { id: number; display_name: string };
 export type ProductionPrinter = { id: number; name: string; is_active: boolean; created_at: string };
@@ -157,6 +166,11 @@ export const ordersApi = {
     }, token),
   list: (token: string) => request<Order[]>("/module-b/orders?limit=100", {}, token),
   get: (token: string, orderId: number) => request<OrderDetail>(`/module-b/orders/${orderId}`, {}, token),
+  replaceItems: (token: string, orderId: number, items: OrderItemDraftPayload[]) =>
+    request<OrderDetail>(`/module-b/orders/${orderId}/items`, {
+      method: "PUT",
+      body: JSON.stringify({ items }),
+    }, token),
   update: (token: string, orderId: number, payload: { customer_id: number | null; status: string; notes: string | null }) =>
     request<OrderDetail>(`/module-b/orders/${orderId}`, {
       method: "PATCH",
