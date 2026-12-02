@@ -9,17 +9,32 @@ export default function App() {
   const [mode, setMode] = useState<AuthMode>("login");
   const [token, setToken] = useState(() => sessionStorage.getItem(SESSION_KEY) ?? "");
   const [user, setUser] = useState<User | null>(null);
+  const [users, setUsers] = useState<User[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
     if (!token) return;
-    authApi.me(token).then(setUser).catch(() => {
+    let active = true;
+    authApi.me(token).then((currentUser) => {
+      if (!active) return;
+      setUser(currentUser);
+      if (currentUser.role_codes.includes("admin")) {
+        authApi.listUsers(token).then((items) => {
+          if (active) setUsers(items);
+        }).catch((reason) => {
+          if (active) setError(reason instanceof Error ? reason.message : "Не удалось загрузить пользователей");
+        });
+      }
+    }).catch(() => {
+      if (!active) return;
       sessionStorage.removeItem(SESSION_KEY);
       setToken("");
       setUser(null);
+      setUsers([]);
     });
+    return () => { active = false; };
   }, [token]);
 
   async function acceptToken(accessToken: string) {
@@ -70,9 +85,28 @@ export default function App() {
         role_code: String(data.get("role_code") ?? "operator"),
       });
       setNotice(`Пользователь ${created.email} создан.`);
+      setUsers((current) => [...current, created].sort((a, b) => a.id - b.id));
       form.reset();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось создать пользователя");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRoleChange(userId: number, roleCode: string) {
+    if (!token) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await authApi.updateUserRole(token, userId, roleCode);
+      setUsers((current) => current.map((item) => item.id === userId ? updated : item));
+      if (user?.id === userId) setUser(updated);
+      setNotice(`Роль пользователя ${updated.email} обновлена.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось изменить роль");
+      try { setUsers(await authApi.listUsers(token)); } catch { /* Keep the last known list. */ }
     } finally {
       setBusy(false);
     }
@@ -82,6 +116,7 @@ export default function App() {
     sessionStorage.removeItem(SESSION_KEY);
     setToken("");
     setUser(null);
+    setUsers([]);
     setNotice("");
     setError("");
   }
@@ -149,7 +184,32 @@ export default function App() {
               <label className="field"><span>Роль</span><select name="role_code" defaultValue="operator"><option value="manager">Менеджер</option><option value="operator">Оператор</option><option value="viewer">Просмотр</option><option value="admin">Администратор</option></select></label>
               <button className="primary-button" type="submit" disabled={busy}>Создать пользователя</button>
             </form>
-            <p className="form-hint">Пользователь создаётся с выбранной ролью. Список и изменение ролей добавим отдельным шагом.</p>
+            <p className="form-hint">Учётная запись создаётся с выбранной ролью. Пароль передайте сотруднику отдельно.</p>
+          </section>
+          <section className="panel">
+            <div className="panel-heading"><div><p className="eyebrow">УПРАВЛЕНИЕ ДОСТУПОМ</p><h2>Пользователи</h2></div><span className="panel-tag">{users.length} АККАУНТОВ</span></div>
+            <div className="users-list">
+              {users.map((item) => (
+                <div className="user-row" key={item.id}>
+                  <div className="user-row-identity">
+                    <div className="account-avatar">{item.display_name.slice(0, 1).toUpperCase()}</div>
+                    <div><strong>{item.display_name}</strong><span>{item.email}</span></div>
+                  </div>
+                  <label className="role-control"><span>Роль</span><select
+                    value={item.role_codes[0] ?? ""}
+                    disabled={busy}
+                    onChange={(event) => void handleRoleChange(item.id, event.target.value)}
+                    aria-label={`Роль пользователя ${item.email}`}
+                  >
+                    <option value="manager">Менеджер</option>
+                    <option value="operator">Оператор</option>
+                    <option value="viewer">Просмотр</option>
+                    <option value="admin">Администратор</option>
+                  </select></label>
+                </div>
+              ))}
+            </div>
+            <p className="form-hint">Нельзя снять роль у последнего администратора. Изменение доступа действует при следующем запросе пользователя.</p>
           </section>
         )}
         <section className="module-grid">
