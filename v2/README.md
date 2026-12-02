@@ -7,6 +7,7 @@
 - Frontend: React, Vite, TypeScript
 - Backend: Python, FastAPI
 - Database: PostgreSQL
+- ORM: SQLAlchemy 2
 - Migrations: Alembic
 
 ## Принципы
@@ -17,15 +18,49 @@
 - Бизнес-логика разделяется по модулям A–D.
 - Складские движения и финансовые операции сохраняют историю.
 - Миграции БД выполняются отдельно от запуска приложения.
+- Локальная разработка не подключается к рабочей базе без явного изменения DATABASE_URL.
 
 ## Структура
 
 ```
 v2/
-  backend/   FastAPI API
+  backend/   FastAPI API, SQLAlchemy, Alembic
   frontend/  React UI
 ```
 
-## Локальный запуск
+## Backend: локальный запуск
 
-Инструкции по запуску frontend и backend будут добавлены вместе с настройкой зависимостей.
+Из каталога `v2/backend`:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env
+```
+
+В `.env` укажи локальный PostgreSQL в `DATABASE_URL`. Не используй пароль рабочей базы и не коммить файл `.env`.
+
+Запуск API:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Проверки:
+
+```bash
+pytest
+ruff check .
+```
+
+## Миграции
+
+Миграции выполняются вручную из `v2/backend` после проверки целевой базы:
+
+```bash
+alembic revision --autogenerate -m "describe change"
+alembic upgrade head
+```
+
+Не запускай миграции на рабочей базе без отдельного согласования и предварительной проверки.
