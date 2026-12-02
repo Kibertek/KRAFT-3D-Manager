@@ -1,6 +1,7 @@
 from datetime import datetime
+from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ProductionJobCreate(BaseModel):
@@ -46,3 +47,52 @@ class ProductionResponsibleHistoryResponse(BaseModel):
     changed_by: int | None
     reason: str | None
     changed_at: datetime
+
+
+class ProductionPrinterCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
+class ProductionPrinterResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    is_active: bool
+    created_at: datetime
+
+
+class ProductionSessionStart(BaseModel):
+    order_item_id: int
+    printer_id: int
+    operator_user_id: int
+    estimated_minutes: int | None = Field(default=None, gt=0)
+
+
+class SessionMaterialInput(BaseModel):
+    material_name: str = Field(min_length=1, max_length=160)
+    consumed_grams: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
+
+
+class ProductionSessionFinish(BaseModel):
+    actual_minutes: int = Field(gt=0)
+    materials: list[SessionMaterialInput] = Field(min_length=1)
+
+
+class ProductionSessionFail(BaseModel):
+    failure_reason: str = Field(min_length=1, max_length=2000)
+
+
+class ProductionSessionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    production_batch_id: int
+    printer_id: int
+    operator_user_id: int
+    status: str
+    estimated_minutes: int | None
+    actual_minutes: int | None
+    started_at: datetime
+    ended_at: datetime | None
+    failure_reason: str | None
