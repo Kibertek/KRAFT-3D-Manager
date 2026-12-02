@@ -116,7 +116,8 @@ export const authApi = {
 
 export const ordersApi = {
   customers: (token: string) => request<Customer[]>("/module-b/customers", {}, token),
-  productionEmployees: (token: string) => request<ProductionEmployee[]>("/production/employees", {}, token),\n  productionJob: (token: string, orderId: number) =>
+  productionEmployees: (token: string) => request<ProductionEmployee[]>("/production/employees", {}, token),
+  productionJob: (token: string, orderId: number) =>
     request<ProductionJob>(`/production/orders/${orderId}/job`, {}, token),
   createProductionJob: (token: string, orderId: number, payload: { notes?: string; responsible_user_id?: number | null }) =>
     request<ProductionJob>(`/production/orders/${orderId}/job`, {
