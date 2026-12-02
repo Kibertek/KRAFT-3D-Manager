@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -155,7 +155,7 @@ def finish_print_session(
 
     session.status = "completed"
     session.actual_minutes = payload.actual_minutes
-    session.ended_at = datetime.now(timezone.utc)
+    session.ended_at = datetime.now(UTC)
     for material in payload.materials:
         name = material.material_name.strip()
         if not name:
@@ -190,7 +190,7 @@ def fail_print_session(
     session.status = "failed"
     session.failure_reason = reason
     session.actual_minutes = payload.actual_minutes
-    session.ended_at = datetime.now(timezone.utc)
+    session.ended_at = datetime.now(UTC)
     for material in payload.materials:
         name = material.material_name.strip()
         if not name:
