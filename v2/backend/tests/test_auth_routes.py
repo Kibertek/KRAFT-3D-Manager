@@ -58,3 +58,13 @@ def test_module_b_payment_creation_requires_authentication() -> None:
 def test_module_b_advance_list_requires_authentication() -> None:
     response = client.get("/api/v1/module-b/customers/1/advances")
     assert response.status_code == 401
+
+
+def test_production_job_lookup_requires_authentication() -> None:
+    response = client.get("/api/v1/production/orders/1/job")
+    assert response.status_code == 401
+
+
+def test_production_job_creation_requires_authentication() -> None:
+    response = client.post("/api/v1/production/orders/1/job", json={})
+    assert response.status_code == 401
