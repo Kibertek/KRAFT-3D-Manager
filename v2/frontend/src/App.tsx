@@ -211,8 +211,11 @@ export default function App() {
     if (!token || !selectedOrder) return;
     setOrderBusy(true); setError(""); setNotice("");
     const data = new FormData(event.currentTarget);
+    const refundAmount = String(data.get("refund_amount") ?? "");
+    const refundReason = String(data.get("refund_reason") ?? "").trim();
+    if (!window.confirm(`Подтвердить возврат ${refundAmount} ₽ по платежу #${paymentId}?\nПричина: ${refundReason}`)) return;
     try {
-      await ordersApi.refundPayment(token, paymentId, { amount: String(data.get("refund_amount") ?? ""), reason: String(data.get("refund_reason") ?? "").trim() });
+      await ordersApi.refundPayment(token, paymentId, { amount: refundAmount, reason: refundReason });
       await openOrder(selectedOrder.id);
       setOrders(await ordersApi.list(token));
       setNotice("Возврат по платежу зарегистрирован.");
@@ -239,8 +242,11 @@ export default function App() {
     if (!token) return;
     setOrderBusy(true); setError(""); setNotice("");
     const data = new FormData(event.currentTarget);
+    const refundAmount = String(data.get("advance_refund_amount") ?? "");
+    const refundReason = String(data.get("advance_refund_reason") ?? "").trim();
+    if (!window.confirm(`Подтвердить возврат аванса ${refundAmount} ₽?\nПричина: ${refundReason}`)) return;
     try {
-      await ordersApi.refundAdvance(token, advanceId, { amount: String(data.get("advance_refund_amount") ?? ""), reason: String(data.get("advance_refund_reason") ?? "").trim() });
+      await ordersApi.refundAdvance(token, advanceId, { amount: refundAmount, reason: refundReason });
       if (selectedOrder) await openOrder(selectedOrder.id);
       setNotice("Возврат остатка аванса зарегистрирован.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось вернуть аванс"); }
@@ -376,11 +382,12 @@ export default function App() {
             <div className="order-detail">
               {selectedOrder ? <>
                 <div className="order-detail-heading"><div><p className="eyebrow">ЗАКАЗ</p><h3>{selectedOrder.order_number}</h3></div><strong>{formatMoney(selectedOrder.total_amount)}</strong></div>
-                <p className="payment-status">Оплата: <strong>{selectedOrder.payment_status}</strong></p>
+                <p className="payment-status">Оплата: <strong>{paymentStatusLabel(selectedOrder.payment_status)}</strong></p>
                 <div className="order-items">{selectedOrder.items.map((item) => <div className="order-item" key={item.id}><span>{item.name_snapshot}<small>{item.quantity} {item.unit_snapshot} × {formatMoney(item.unit_price)}</small></span><b>{formatMoney(item.line_total)}</b></div>)}</div>
                 <h3 className="subheading">Платежи</h3>
+                {payments.length > 0 && <p className="payment-status">По платежам поступило: <strong>{formatMoney(payments.reduce((sum, payment) => sum + Number(payment.amount) - Number(payment.refunded_amount), 0).toFixed(2))}</strong> · Возвращено: <strong>{formatMoney(payments.reduce((sum, payment) => sum + Number(payment.refunded_amount), 0).toFixed(2))}</strong></p>}
                 {payments.map((payment) => <div className="payment-row payment-row-expanded" key={payment.id}>
-                  <div className="payment-row-summary"><span>{payment.method}<small>{new Date(payment.created_at).toLocaleDateString("ru-RU")}{payment.note ? ` · ${payment.note}` : ""}</small><small>Возвращено: {formatMoney(payment.refunded_amount)}</small></span><b>{formatMoney(payment.amount)}</b></div>
+                  <div className="payment-row-summary"><span>{paymentMethodLabel(payment.method)}<small>{new Date(payment.created_at).toLocaleDateString("ru-RU")}{payment.note ? ` · ${payment.note}` : ""}</small><small>Возвращено: {formatMoney(payment.refunded_amount)}</small></span><b>{formatMoney(payment.amount)}</b></div>
                   {Number(payment.amount) > Number(payment.refunded_amount) && <form className="inline-finance-form" onSubmit={(event) => void handleRefundPayment(event, payment.id)}>
                     <Field label="Сумма возврата, ₽" name="refund_amount" type="number" placeholder={(Number(payment.amount) - Number(payment.refunded_amount)).toFixed(2)} required />
                     <Field label="Причина" name="refund_reason" placeholder="Причина возврата" required />
@@ -426,6 +433,16 @@ export default function App() {
 
 function formatMoney(value: string) {
   return new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", maximumFractionDigits: 2 }).format(Number(value));
+}
+
+function paymentMethodLabel(method: string) {
+  const labels: Record<string, string> = { cash: "Наличные", bank_transfer: "Перевод", card: "Карта", other: "Другое" };
+  return labels[method] ?? method;
+}
+
+function paymentStatusLabel(status: string) {
+  const labels: Record<string, string> = { unpaid: "Не оплачено", partially_paid: "Частично оплачено", paid: "Оплачено", overpaid: "Переплата" };
+  return labels[status] ?? status;
 }
 
 function Field(props: { label: string; name: string; type?: string; placeholder?: string; required?: boolean; minLength?: number }) {
