@@ -121,6 +121,10 @@ button:disabled { opacity: .6; cursor: wait; }
 .order-lines-editor { grid-column: 1 / -1; display: grid; gap: 12px; }
 .order-lines-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .order-lines-title strong { font-size: 13px; }
+.draft-line-total { grid-column: 1 / -1; color: var(--muted); font-size: 12px; text-align: right; }
+.order-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: #191c24; }
+.order-total span { color: var(--muted); font-size: 13px; }
+.order-total strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 .draft-line { display: grid; grid-template-columns: minmax(180px, 1.5fr) minmax(180px, 1.5fr) repeat(3, minmax(80px, .7fr)) auto; align-items: end; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #14161c; }
 .draft-line .field input { height: 42px; padding: 0 10px; }
 .remove-line { padding: 0 8px 12px; color: #b6a4a0; }
