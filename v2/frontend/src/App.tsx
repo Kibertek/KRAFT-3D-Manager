@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { authApi, ordersApi, type Customer, type Order, type OrderDetail, type OrderPayment, type User } from "./api";
+import { authApi, ordersApi, type Customer, type Order, type OrderDetail, type OrderPayment, type CustomerAdvance, type User } from "./api";
 
 type AuthMode = "login" | "bootstrap";
 
@@ -21,6 +21,7 @@ export default function App() {
   const [nextLineId, setNextLineId] = useState(2);
   const [selectedOrder, setSelectedOrder] = useState<OrderDetail | null>(null);
   const [payments, setPayments] = useState<OrderPayment[]>([]);
+  const [advances, setAdvances] = useState<CustomerAdvance[]>([]);
   const [orderBusy, setOrderBusy] = useState(false);
 
   useEffect(() => {
@@ -159,6 +160,7 @@ export default function App() {
       setOrders((current) => [created, ...current]);
       setSelectedOrder(created);
       setPayments([]);
+      setAdvances([]);
       setNotice(`Заказ ${created.order_number} создан.`);
       form.reset();
       setDraftLines([createDraftLine(nextLineId)]);
@@ -175,8 +177,12 @@ export default function App() {
     if (!token) return;
     setOrderBusy(true); setError("");
     try {
-      const [detail, paymentRows] = await Promise.all([ordersApi.get(token, orderId), ordersApi.payments(token, orderId)]);
-      setSelectedOrder(detail); setPayments(paymentRows);
+      const detail = await ordersApi.get(token, orderId);
+      const [paymentRows, advanceRows] = await Promise.all([
+        ordersApi.payments(token, orderId),
+        detail.customer_id ? ordersApi.advances(token, detail.customer_id) : Promise.resolve([]),
+      ]);
+      setSelectedOrder(detail); setPayments(paymentRows); setAdvances(advanceRows);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось открыть заказ"); }
     finally { setOrderBusy(false); }
   }
@@ -197,6 +203,47 @@ export default function App() {
       const refreshed = await ordersApi.list(token); setOrders(refreshed);
       setNotice("Платёж зарегистрирован."); form.reset();
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось зарегистрировать платёж"); }
+    finally { setOrderBusy(false); }
+  }
+
+  async function handleRefundPayment(event: FormEvent<HTMLFormElement>, paymentId: number) {
+    event.preventDefault();
+    if (!token || !selectedOrder) return;
+    setOrderBusy(true); setError(""); setNotice("");
+    const data = new FormData(event.currentTarget);
+    try {
+      await ordersApi.refundPayment(token, paymentId, { amount: String(data.get("refund_amount") ?? ""), reason: String(data.get("refund_reason") ?? "").trim() });
+      await openOrder(selectedOrder.id);
+      setOrders(await ordersApi.list(token));
+      setNotice("Возврат по платежу зарегистрирован.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось оформить возврат"); }
+    finally { setOrderBusy(false); }
+  }
+
+  async function handleAllocateAdvance(event: FormEvent<HTMLFormElement>, advanceId: number) {
+    event.preventDefault();
+    if (!token || !selectedOrder) return;
+    setOrderBusy(true); setError(""); setNotice("");
+    const data = new FormData(event.currentTarget);
+    try {
+      await ordersApi.allocateAdvance(token, advanceId, { order_id: selectedOrder.id, amount: String(data.get("allocation_amount") ?? "") });
+      await openOrder(selectedOrder.id);
+      setOrders(await ordersApi.list(token));
+      setNotice("Аванс зачтён в оплату заказа.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось зачесть аванс"); }
+    finally { setOrderBusy(false); }
+  }
+
+  async function handleRefundAdvance(event: FormEvent<HTMLFormElement>, advanceId: number) {
+    event.preventDefault();
+    if (!token) return;
+    setOrderBusy(true); setError(""); setNotice("");
+    const data = new FormData(event.currentTarget);
+    try {
+      await ordersApi.refundAdvance(token, advanceId, { amount: String(data.get("advance_refund_amount") ?? ""), reason: String(data.get("advance_refund_reason") ?? "").trim() });
+      if (selectedOrder) await openOrder(selectedOrder.id);
+      setNotice("Возврат остатка аванса зарегистрирован.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось вернуть аванс"); }
     finally { setOrderBusy(false); }
   }
 
@@ -332,7 +379,30 @@ export default function App() {
                 <p className="payment-status">Оплата: <strong>{selectedOrder.payment_status}</strong></p>
                 <div className="order-items">{selectedOrder.items.map((item) => <div className="order-item" key={item.id}><span>{item.name_snapshot}<small>{item.quantity} {item.unit_snapshot} × {formatMoney(item.unit_price)}</small></span><b>{formatMoney(item.line_total)}</b></div>)}</div>
                 <h3 className="subheading">Платежи</h3>
-                {payments.map((payment) => <div className="payment-row" key={payment.id}><span>{payment.method}<small>{new Date(payment.created_at).toLocaleDateString("ru-RU")}{payment.note ? ` · ${payment.note}` : ""}</small></span><b>{formatMoney(payment.amount)}</b></div>)}
+                {payments.map((payment) => <div className="payment-row payment-row-expanded" key={payment.id}>
+                  <div className="payment-row-summary"><span>{payment.method}<small>{new Date(payment.created_at).toLocaleDateString("ru-RU")}{payment.note ? ` · ${payment.note}` : ""}</small><small>Возвращено: {formatMoney(payment.refunded_amount)}</small></span><b>{formatMoney(payment.amount)}</b></div>
+                  {Number(payment.amount) > Number(payment.refunded_amount) && <form className="inline-finance-form" onSubmit={(event) => void handleRefundPayment(event, payment.id)}>
+                    <Field label="Сумма возврата, ₽" name="refund_amount" type="number" placeholder={(Number(payment.amount) - Number(payment.refunded_amount)).toFixed(2)} required />
+                    <Field label="Причина" name="refund_reason" placeholder="Причина возврата" required />
+                    <button className="secondary-button" type="submit" disabled={orderBusy}>Оформить возврат</button>
+                  </form>}
+                </div>)}
+                {selectedOrder.customer_id && <section className="advances-panel">
+                  <h3 className="subheading">Авансы клиента</h3>
+                  {advances.filter((advance) => Number(advance.balance_amount) > 0).length ? advances.filter((advance) => Number(advance.balance_amount) > 0).map((advance) => <div className="advance-card" key={advance.id}>
+                    <div className="advance-card-heading"><strong>Аванс #{advance.id}</strong><b>Остаток {formatMoney(advance.balance_amount)}</b></div>
+                    {advance.note && <p className="form-hint">{advance.note}</p>}
+                    <form className="inline-finance-form" onSubmit={(event) => void handleAllocateAdvance(event, advance.id)}>
+                      <Field label="Зачесть в заказ, ₽" name="allocation_amount" type="number" placeholder={Number(advance.balance_amount).toFixed(2)} required />
+                      <button className="secondary-button" type="submit" disabled={orderBusy || Number(selectedOrder.total_amount) <= 0}>Зачесть аванс</button>
+                    </form>
+                    <form className="inline-finance-form" onSubmit={(event) => void handleRefundAdvance(event, advance.id)}>
+                      <Field label="Вернуть аванс, ₽" name="advance_refund_amount" type="number" placeholder={Number(advance.balance_amount).toFixed(2)} required />
+                      <Field label="Причина" name="advance_refund_reason" placeholder="Причина возврата" required />
+                      <button className="secondary-button" type="submit" disabled={orderBusy}>Вернуть остаток</button>
+                    </form>
+                  </div>) : <p className="form-hint">Доступных авансов нет.</p>}
+                </section>
                 <form className="payment-form" onSubmit={handleAddPayment}>
                   <Field label="Сумма, ₽" name="amount" type="number" placeholder="0.00" required />
                   <label className="field"><span>Способ</span><select name="method" defaultValue="cash"><option value="cash">Наличные</option><option value="bank_transfer">Перевод</option><option value="card">Карта</option><option value="other">Другое</option></select></label>
