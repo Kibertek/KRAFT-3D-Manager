@@ -264,13 +264,14 @@ def refund_customer_advance(
         )
         db.add(refund)
         advance.balance_amount -= amount
+        db.flush()
         db.add(
             FinanceTransaction(
                 direction="expense",
                 amount=amount,
                 category="customer_advance_refund",
                 source_type="customer_advance_refund",
-                source_id=str(advance.id),
+                source_id=str(refund.id),
                 description=reason.strip(),
                 created_by=refunded_by,
             )
