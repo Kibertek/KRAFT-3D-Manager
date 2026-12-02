@@ -16,6 +16,7 @@ from app.db.models import (
     OrderPayment,
     OrderPaymentRefund,
     Product,
+    ProductionBatch,
     User,
 )
 from app.schemas.module_b import (
@@ -25,6 +26,7 @@ from app.schemas.module_b import (
     AdvanceResponse,
     CustomerResponse,
     OrderCreate,
+    OrderItemsReplace,
     OrderUpdate,
     OrderDetailResponse,
     OrderItemResponse,
@@ -39,6 +41,7 @@ from app.services.module_b import (
     record_order_payment,
     refund_customer_advance,
     refund_order_payment,
+    refresh_order_total,
 )
 
 router = APIRouter(prefix="/module-b", tags=["orders and payments"])
@@ -203,6 +206,92 @@ def update_order(
         **OrderResponse.model_validate(order).model_dump(),
         items=[OrderItemResponse.model_validate(item) for item in items],
     )
+
+
+@router.put("/orders/{order_id}/items", response_model=OrderDetailResponse)
+def replace_order_items(
+    order_id: int,
+    payload: OrderItemsReplace,
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OrderDetailResponse:
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    existing_items = list(
+        db.scalars(select(OrderItem).where(OrderItem.order_id == order_id).order_by(OrderItem.id))
+    )
+    existing_by_id = {item.id: item for item in existing_items}
+    requested_ids = [item.item_id for item in payload.items if item.item_id is not None}
+    if len(requested_ids) != len(set(requested_ids)):
+        raise HTTPException(status_code=422, detail="Order item appears more than once")
+    if any(item_id not in existing_by_id for item_id in requested_ids):
+        raise HTTPException(status_code=422, detail="Order item does not belong to this order")
+
+    retained_ids = set(requested_ids)
+    removed_items = [item for item in existing_items if item.id not in retained_ids]
+    protected_item_ids = set(
+        db.scalars(
+            select(ProductionBatch.order_item_id).where(
+                ProductionBatch.order_item_id.in_([item.id for item in existing_items])
+            )
+        )
+    ) if existing_items else set()
+    if any(item.id in protected_item_ids for item in removed_items):
+        raise HTTPException(status_code=409, detail="An item linked to production cannot be removed")
+
+    try:
+        for item_data in payload.items:
+            product = db.get(Product, item_data.product_id) if item_data.product_id is not None else None
+            if item_data.product_id is not None and product is None:
+                raise HTTPException(status_code=404, detail="Product not found")
+            name = product.name if product is not None else item_data.name_snapshot
+            unit = product.unit if product is not None else item_data.unit_snapshot.strip()
+            if not name or not name.strip() or not unit:
+                raise HTTPException(status_code=422, detail="Order item name and unit are required")
+
+            row = existing_by_id.get(item_data.item_id) if item_data.item_id is not None else None
+            if row is not None and row.id in protected_item_ids:
+                if (
+                    row.name_snapshot != name.strip()
+                    or row.quantity != item_data.quantity
+                    or row.unit_snapshot != unit
+                    or row.product_id != (product.id if product is not None else None)
+                ):
+                    raise HTTPException(status_code=409, detail="Name, product, unit and quantity cannot change after production is planned")
+            else:
+                if row is None:
+                    row = OrderItem(order_id=order.id)
+                    db.add(row)
+                row.product_id = product.id if product is not None else None
+                row.sku_snapshot = product.sku if product is not None else item_data.sku_snapshot
+                row.name_snapshot = name.strip()
+                row.unit_snapshot = unit
+                row.quantity = item_data.quantity
+            row.unit_price = item_data.unit_price
+            row.line_total = (item_data.quantity * item_data.unit_price).quantize(CENT, rounding=ROUND_HALF_UP)
+
+        for item in removed_items:
+            db.delete(item)
+        db.flush()
+        updated_order = refresh_order_total(db, order.id)
+        items = list(
+            db.scalars(select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.id))
+        )
+        return OrderDetailResponse(
+            **OrderResponse.model_validate(updated_order).model_dump(),
+            items=[OrderItemResponse.model_validate(item) for item in items],
+        )
+    except HTTPException:
+        db.rollback()
+        raise
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Order items conflict with existing production data") from error
+    except Exception:
+        db.rollback()
+        raise
 
 
 @router.get("/orders/{order_id}/payments", response_model=list[OrderPaymentResponse])
