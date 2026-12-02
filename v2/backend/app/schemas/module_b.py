@@ -94,6 +94,13 @@ class OrderPaymentCreate(BaseModel):
     note: str | None = None
 
 
+class OrderPaymentSummaryResponse(BaseModel):
+    total_amount: Decimal
+    applied_amount: Decimal
+    amount_due: Decimal
+    payment_status: str
+
+
 class OrderPaymentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
