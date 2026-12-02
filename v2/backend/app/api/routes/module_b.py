@@ -23,6 +23,7 @@ from app.schemas.module_b import (
     AdvanceAllocationResponse,
     AdvanceRefundResponse,
     AdvanceResponse,
+    CustomerResponse,
     OrderCreate,
     OrderDetailResponse,
     OrderItemResponse,
@@ -41,6 +42,14 @@ from app.services.module_b import (
 
 router = APIRouter(prefix="/module-b", tags=["orders and payments"])
 CENT = Decimal("0.01")
+
+
+@router.get("/customers", response_model=list[CustomerResponse])
+def list_customers(
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[Customer]:
+    return list(db.scalars(select(Customer).where(Customer.is_active.is_(True)).order_by(Customer.name, Customer.id)))
 
 
 def _service_error(error: ValueError) -> HTTPException:
