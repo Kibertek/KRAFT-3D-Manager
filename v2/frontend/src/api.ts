@@ -36,6 +36,12 @@ export const authApi = {
       body: JSON.stringify(payload),
     }),
   me: (token: string) => request<User>("/auth/me", {}, token),
+  listUsers: (token: string) => request<User[]>("/auth/users", {}, token),
+  updateUserRole: (token: string, userId: number, roleCode: string) =>
+    request<User>(`/auth/users/${userId}/role`, {
+      method: "PUT",
+      body: JSON.stringify({ role_code: roleCode }),
+    }, token),
   createUser: (
     token: string,
     payload: { email: string; password: string; display_name: string; role_code: string },
