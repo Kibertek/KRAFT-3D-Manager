@@ -81,6 +81,8 @@ class ProductionSessionFinish(BaseModel):
 
 class ProductionSessionFail(BaseModel):
     failure_reason: str = Field(min_length=1, max_length=2000)
+    actual_minutes: int | None = Field(default=None, gt=0)
+    materials: list[SessionMaterialInput] = Field(default_factory=list)
 
 
 class ProductionSessionResponse(BaseModel):
