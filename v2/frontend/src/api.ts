@@ -41,6 +41,8 @@ export type Order = {
 
 export type OrderDetail = Order & { items: OrderItem[] };
 
+export type ProductionEmployee = { id: number; display_name: string };
+
 export type ProductionJob = {
   id: number;
   order_id: number;
@@ -114,9 +116,9 @@ export const authApi = {
 
 export const ordersApi = {
   customers: (token: string) => request<Customer[]>("/module-b/customers", {}, token),
-  productionJob: (token: string, orderId: number) =>
+  productionEmployees: (token: string) => request<ProductionEmployee[]>("/production/employees", {}, token),\n  productionJob: (token: string, orderId: number) =>
     request<ProductionJob>(`/production/orders/${orderId}/job`, {}, token),
-  createProductionJob: (token: string, orderId: number, payload: { notes?: string }) =>
+  createProductionJob: (token: string, orderId: number, payload: { notes?: string; responsible_user_id?: number | null }) =>
     request<ProductionJob>(`/production/orders/${orderId}/job`, {
       method: "POST",
       body: JSON.stringify(payload),
