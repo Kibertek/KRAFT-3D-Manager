@@ -76,6 +76,13 @@ export type ProductionJob = {
 
 export type CustomerAdvance = { id: number; customer_id: number; original_amount: string; balance_amount: string; source_order_payment_id: number | null; note: string | null; created_by: number | null; created_at: string };
 
+export type OrderPaymentSummary = {
+  total_amount: string;
+  applied_amount: string;
+  amount_due: string;
+  payment_status: string;
+};
+
 export type OrderPayment = {
   id: number;
   order_id: number;
@@ -186,6 +193,7 @@ export const ordersApi = {
     method: "POST",
     body: JSON.stringify(payload),
   }, token),
+  paymentSummary: (token: string, orderId: number) => request<OrderPaymentSummary>(`/module-b/orders/${orderId}/payment-summary`, {}, token),
   payments: (token: string, orderId: number) =>
     request<OrderPayment[]>(`/module-b/orders/${orderId}/payments`, {}, token),
   addPayment: (token: string, orderId: number, payload: { amount: string; method: string; note?: string }) =>
