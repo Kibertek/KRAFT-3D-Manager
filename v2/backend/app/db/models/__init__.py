@@ -13,7 +13,6 @@ from app.db.models.module_a import (
     User,
     UserRole,
 )
-from app.db.models.module_d import ProductionJob
 from app.db.models.module_b import (
     CustomerAdvance,
     CustomerAdvanceAllocation,
@@ -24,6 +23,7 @@ from app.db.models.module_b import (
     OrderPayment,
     OrderPaymentRefund,
 )
+from app.db.models.module_d import ProductionJob
 
 __all__ = [
     "AppSetting",
@@ -39,11 +39,11 @@ __all__ = [
     "OrderPayment",
     "OrderPaymentRefund",
     "Permission",
-    "ProductionJob",
     "Product",
     "ProductCategory",
     "ProductExternalIdentifier",
     "ProductFile",
+    "ProductionJob",
     "Role",
     "RolePermission",
     "User",
