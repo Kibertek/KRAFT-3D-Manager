@@ -68,3 +68,13 @@ def test_production_job_lookup_requires_authentication() -> None:
 def test_production_job_creation_requires_authentication() -> None:
     response = client.post("/api/v1/production/orders/1/job", json={})
     assert response.status_code == 401
+
+
+def test_production_job_update_requires_authentication() -> None:
+    response = client.patch("/api/v1/production/jobs/1", json={"status": "ready"})
+    assert response.status_code == 401
+
+
+def test_production_responsible_history_requires_authentication() -> None:
+    response = client.get("/api/v1/production/jobs/1/responsible-history")
+    assert response.status_code == 401
