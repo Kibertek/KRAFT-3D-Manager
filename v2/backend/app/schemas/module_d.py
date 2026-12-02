@@ -28,3 +28,21 @@ class ProductionJobResponse(BaseModel):
 class ProductionEmployeeResponse(BaseModel):
     id: int
     display_name: str
+
+
+class ProductionJobUpdate(BaseModel):
+    status: str | None = None
+    responsible_user_id: int | None = None
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class ProductionResponsibleHistoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    production_job_id: int
+    previous_user_id: int | None
+    new_user_id: int | None
+    changed_by: int | None
+    reason: str | None
+    changed_at: datetime
