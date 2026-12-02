@@ -208,6 +208,9 @@ export default function App() {
       const refreshedOrder = await ordersApi.get(token, selectedOrder.id);
       setSelectedOrder(refreshedOrder);
       setProductionJob(job);
+      setProductionStatusDraft(job.status);
+      setProductionResponsibleDraft(job.responsible_user_id ? String(job.responsible_user_id) : "");
+      setProductionHistory(await ordersApi.productionResponsibleHistory(token, job.id));
       setOrders(await ordersApi.list(token));
       setNotice(`Производственное задание #${job.id} создано.`);
     } catch (reason) {
@@ -453,7 +456,6 @@ export default function App() {
                     <div className="production-job-edit">
                       <label className="field"><span>Статус задания</span><select value={productionStatusDraft} onChange={(event) => setProductionStatusDraft(event.target.value)}>{productionStatusOptions(productionJob.status).map((status) => <option value={status} key={status}>{productionStatusLabel(status)}</option>)}</select></label>
                       <label className="field"><span>Ответственный сотрудник</span><select value={productionResponsibleDraft} onChange={(event) => setProductionResponsibleDraft(event.target.value)}><option value="">Не назначен</option>{productionEmployees.map((employee) => <option value={employee.id} key={employee.id}>{employee.display_name}</option>)}</select></label>
-                      {productionResponsibleDraft !== (productionJob.responsible_user_id ? String(productionJob.responsible_user_id) : "") && <Field label="Причина переназначения" name="production_change_reason" placeholder="Необязательно" />}
                       <label className="field"><span>Комментарий к изменению</span><input value={productionChangeReason} onChange={(event) => setProductionChangeReason(event.target.value)} placeholder="Необязательно" /></label>
                       <button className="secondary-button" type="button" disabled={orderBusy || (productionStatusDraft === productionJob.status && productionResponsibleDraft === (productionJob.responsible_user_id ? String(productionJob.responsible_user_id) : ""))} onClick={() => void handleUpdateProductionJob()}>Сохранить изменения</button>
                     </div>
@@ -538,7 +540,8 @@ function productionStatusOptions(current: string) {
 
 function productionStatusLabel(status: string) {
   const labels: Record<string, string> = {
-    planned: "Запланировано",\n    waiting_for_material: "Ожидает материалы",
+    planned: "Запланировано",
+    waiting_for_material: "Ожидает материалы",
     waiting_for_material: "Ожидает материалы",
     ready: "Готово к запуску",
     in_production: "В производстве",
