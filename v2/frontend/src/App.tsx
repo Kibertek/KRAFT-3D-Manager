@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { authApi, ordersApi, type Customer, type Order, type OrderDetail, type OrderPayment, type CustomerAdvance, type ProductionEmployee, type ProductionJob, type User } from "./api";
+import { authApi, ordersApi, type Customer, type Order, type OrderDetail, type OrderPayment, type CustomerAdvance, type ProductionEmployee, type ProductionJob, type ProductionResponsibleHistory, type User } from "./api";
 
 type AuthMode = "login" | "bootstrap";
 
@@ -24,7 +24,7 @@ export default function App() {
   const [advances, setAdvances] = useState<CustomerAdvance[]>([]);
   const [productionJob, setProductionJob] = useState<ProductionJob | null>(null);
   const [productionEmployees, setProductionEmployees] = useState<ProductionEmployee[]>([]);
-  const [responsibleEmployeeId, setResponsibleEmployeeId] = useState("");
+  const [responsibleEmployeeId, setResponsibleEmployeeId] = useState("");\n  const [productionStatusDraft, setProductionStatusDraft] = useState("planned");\n  const [productionResponsibleDraft, setProductionResponsibleDraft] = useState("");\n  const [productionChangeReason, setProductionChangeReason] = useState("");\n  const [productionHistory, setProductionHistory] = useState<ProductionResponsibleHistory[]>([]);
   const [orderBusy, setOrderBusy] = useState(false);
 
   useEffect(() => {
@@ -191,7 +191,11 @@ export default function App() {
           throw reason;
         }),
       ]);
-      setSelectedOrder(detail); setPayments(paymentRows); setAdvances(advanceRows); setProductionJob(job);
+      const historyRows = job ? await ordersApi.productionResponsibleHistory(token, job.id) : [];
+      setSelectedOrder(detail); setPayments(paymentRows); setAdvances(advanceRows); setProductionJob(job); setProductionHistory(historyRows);
+      setProductionStatusDraft(job?.status ?? "planned");
+      setProductionResponsibleDraft(job?.responsible_user_id ? String(job.responsible_user_id) : "");
+      setProductionChangeReason("");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось открыть заказ"); }
     finally { setOrderBusy(false); }
   }
@@ -208,6 +212,36 @@ export default function App() {
       setNotice(`Производственное задание #${job.id} создано.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось создать производственное задание");
+    } finally {
+      setOrderBusy(false);
+    }
+  }
+
+  async function handleUpdateProductionJob() {
+    if (!token || !productionJob) return;
+    const nextResponsibleId = productionResponsibleDraft ? Number(productionResponsibleDraft) : null;
+    const statusChanged = productionStatusDraft !== productionJob.status;
+    const responsibleChanged = nextResponsibleId !== productionJob.responsible_user_id;
+    if (!statusChanged && !responsibleChanged) return;
+    setOrderBusy(true); setError(""); setNotice("");
+    try {
+      const updated = await ordersApi.updateProductionJob(token, productionJob.id, {
+        status: productionStatusDraft,
+        responsible_user_id: nextResponsibleId,
+        reason: productionChangeReason.trim() || undefined,
+      });
+      setProductionJob(updated);
+      setProductionStatusDraft(updated.status);
+      setProductionResponsibleDraft(updated.responsible_user_id ? String(updated.responsible_user_id) : "");
+      setProductionHistory(await ordersApi.productionResponsibleHistory(token, updated.id));
+      if (selectedOrder) {
+        setSelectedOrder(await ordersApi.get(token, selectedOrder.id));
+        setOrders(await ordersApi.list(token));
+      }
+      setProductionChangeReason("");
+      setNotice("Производственное задание обновлено.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось обновить производственное задание");
     } finally {
       setOrderBusy(false);
     }
@@ -416,6 +450,14 @@ export default function App() {
                     <p>Ответственный: <strong>{productionJob.responsible_user_id ? productionEmployees.find((employee) => employee.id === productionJob.responsible_user_id)?.display_name ?? `Сотрудник #${productionJob.responsible_user_id}` : "Не назначен"}</strong></p>
                     {productionJob.planned_start_at && <p>План начала: {new Date(productionJob.planned_start_at).toLocaleString("ru-RU")}</p>}
                     {productionJob.planned_end_at && <p>План окончания: {new Date(productionJob.planned_end_at).toLocaleString("ru-RU")}</p>}
+                    <div className="production-job-edit">
+                      <label className="field"><span>Статус задания</span><select value={productionStatusDraft} onChange={(event) => setProductionStatusDraft(event.target.value)}>{productionStatusOptions(productionJob.status).map((status) => <option value={status} key={status}>{productionStatusLabel(status)}</option>)}</select></label>
+                      <label className="field"><span>Ответственный сотрудник</span><select value={productionResponsibleDraft} onChange={(event) => setProductionResponsibleDraft(event.target.value)}><option value="">Не назначен</option>{productionEmployees.map((employee) => <option value={employee.id} key={employee.id}>{employee.display_name}</option>)}</select></label>
+                      {productionResponsibleDraft !== (productionJob.responsible_user_id ? String(productionJob.responsible_user_id) : "") && <Field label="Причина переназначения" name="production_change_reason" placeholder="Необязательно" />}
+                      <label className="field"><span>Комментарий к изменению</span><input value={productionChangeReason} onChange={(event) => setProductionChangeReason(event.target.value)} placeholder="Необязательно" /></label>
+                      <button className="secondary-button" type="button" disabled={orderBusy || (productionStatusDraft === productionJob.status && productionResponsibleDraft === (productionJob.responsible_user_id ? String(productionJob.responsible_user_id) : ""))} onClick={() => void handleUpdateProductionJob()}>Сохранить изменения</button>
+                    </div>
+                    {productionHistory.length > 0 && <div className="production-history"><strong>История ответственного</strong>{productionHistory.map((entry) => <p key={entry.id}>{new Date(entry.changed_at).toLocaleString("ru-RU")}: {entry.previous_user_id ? productionEmployees.find((employee) => employee.id === entry.previous_user_id)?.display_name ?? `#${entry.previous_user_id}` : "Не назначен"} → {entry.new_user_id ? productionEmployees.find((employee) => employee.id === entry.new_user_id)?.display_name ?? `#${entry.new_user_id}` : "Не назначен"}{entry.reason ? ` · ${entry.reason}` : ""}</p>)}</div>}
                   </div> : <div className="production-job-summary">
                     <p className="form-hint">Заказ ещё не передан в производство.</p>
                     {["new", "accepted_for_work", "waiting_for_production"].includes(selectedOrder.status) && <>
@@ -481,9 +523,22 @@ function paymentMethodLabel(method: string) {
   return labels[method] ?? method;
 }
 
+function productionStatusOptions(current: string) {
+  const transitions: Record<string, string[]> = {
+    planned: ["planned", "waiting_for_material", "ready", "canceled"],
+    waiting_for_material: ["waiting_for_material", "ready", "canceled"],
+    ready: ["ready", "in_production", "canceled"],
+    in_production: ["in_production", "ready", "quality_control", "canceled"],
+    quality_control: ["quality_control", "in_production", "completed", "canceled"],
+    completed: ["completed"],
+    canceled: ["canceled"],
+  };
+  return transitions[current] ?? [current];
+}
+
 function productionStatusLabel(status: string) {
   const labels: Record<string, string> = {
-    planned: "Запланировано",
+    planned: "Запланировано",\n    waiting_for_material: "Ожидает материалы",
     waiting_for_material: "Ожидает материалы",
     ready: "Готово к запуску",
     in_production: "В производстве",
