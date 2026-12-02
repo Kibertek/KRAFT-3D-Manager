@@ -16,7 +16,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
-
 MONEY = Numeric(12, 2)
 QUANTITY = Numeric(12, 3)
 
