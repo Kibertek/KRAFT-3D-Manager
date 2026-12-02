@@ -33,6 +33,15 @@ class OrderCreate(BaseModel):
     items: list[OrderItemCreate] = Field(min_length=1)
 
 
+class OrderUpdate(BaseModel):
+    customer_id: int | None = None
+    status: str | None = Field(
+        default=None,
+        pattern="^(draft|new|accepted_for_work|waiting_for_production|in_production|ready_for_pickup|partially_issued|completed|canceled|archived)$",
+    )
+    notes: str | None = None
+
+
 class OrderItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
