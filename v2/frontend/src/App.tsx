@@ -445,7 +445,9 @@ export default function App() {
                 <label className="field"><span>Цена, ₽</span><input type="number" min="0" step="0.01" value={line.price} onChange={(event) => updateDraftLine(line.id, "price", event.target.value)} /></label>
                 <label className="field"><span>Ед.</span><input value={line.unit} onChange={(event) => updateDraftLine(line.id, "unit", event.target.value)} /></label>
                 <button className="text-button remove-line" type="button" disabled={draftLines.length === 1} onClick={() => setDraftLines((current) => current.filter((item) => item.id !== line.id))} aria-label="Удалить позицию">Удалить</button>
+                <div className="draft-line-total">Сумма позиции: {(Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.price) || 0)).toLocaleString("ru-RU", { style: "currency", currency: "RUB" })}</div>
               </div>)}
+              <div className="order-total"><span>Итого по заказу</span><strong>{draftLines.reduce((sum, line) => sum + Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.price) || 0), 0).toLocaleString("ru-RU", { style: "currency", currency: "RUB" })}</strong>
             </div>
             <button className="primary-button" type="submit" disabled={orderBusy}>Создать заказ</button>
           </form>
