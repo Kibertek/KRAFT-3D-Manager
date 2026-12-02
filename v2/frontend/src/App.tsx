@@ -175,6 +175,7 @@ export default function App() {
         {notice && <div className="message success" role="status">{notice}</div>}
         {error && <div className="message error" role="alert">{error}</div>}
         {user.role_codes.includes("admin") && (
+          <>
           <section className="panel">
             <div className="panel-heading"><div><p className="eyebrow">ДОСТУПЫ</p><h2>Создать пользователя</h2></div><span className="panel-tag">ADMIN</span></div>
             <form className="user-form" onSubmit={handleCreateUser}>
@@ -211,6 +212,7 @@ export default function App() {
             </div>
             <p className="form-hint">Нельзя снять роль у последнего администратора. Изменение доступа действует при следующем запросе пользователя.</p>
           </section>
+          </>
         )}
         <section className="module-grid">
           <ModuleCard number="01" title="Каталог" description="Товары, категории и файлы" />
