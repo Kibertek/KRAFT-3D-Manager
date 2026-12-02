@@ -6,7 +6,7 @@ import CatalogPanel from "./CatalogPanel";
 type AuthMode = "login" | "bootstrap";
 
 const SESSION_KEY = "kraft3d.access_token";
-type DraftLine = { id: number; productId: string; name: string; quantity: string; price: string; unit: string };
+type DraftLine = { id: number; itemId?: number; productId: string; name: string; quantity: string; price: string; unit: string };
 const createDraftLine = (id: number): DraftLine => ({ id, productId: "", name: "", quantity: "1", price: "0.00", unit: "шт" });
 
 export default function App() {
@@ -202,12 +202,55 @@ export default function App() {
         }),
       ]);
       const historyRows = job ? await ordersApi.productionResponsibleHistory(token, job.id) : [];
-      setSelectedOrder(detail); setPayments(paymentRows); setAdvances(advanceRows); setProductionJob(job); setProductionHistory(historyRows);
+      setSelectedOrder(detail);
+      setDraftLines(detail.items.map((item) => ({
+        id: item.id,
+        itemId: item.id,
+        productId: item.product_id ? String(item.product_id) : "",
+        name: item.name_snapshot,
+        quantity: item.quantity,
+        price: item.unit_price,
+        unit: item.unit_snapshot,
+      })));
+      setNextLineId(Math.max(0, ...detail.items.map((item) => item.id)) + 1);
+      setPayments(paymentRows); setAdvances(advanceRows); setProductionJob(job); setProductionHistory(historyRows);
       setProductionStatusDraft(job?.status ?? "planned");
       setProductionResponsibleDraft(job?.responsible_user_id ? String(job.responsible_user_id) : "");
       setProductionChangeReason("");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось открыть заказ"); }
     finally { setOrderBusy(false); }
+  }
+
+  async function handleSaveOrderItems(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token || !selectedOrder) return;
+    if (draftLines.some((line) => !line.name.trim() || !line.unit.trim() || Number(line.quantity) <= 0 || !Number.isFinite(Number(line.quantity)) || Number(line.price) < 0 || !Number.isFinite(Number(line.price)))) {
+      setError("Проверьте наименование, единицу, количество и цену каждой позиции.");
+      return;
+    }
+    setOrderBusy(true); setError(""); setNotice("");
+    try {
+      const updated = await ordersApi.replaceItems(token, selectedOrder.id, draftLines.map((line) => ({
+        ...(line.itemId ? { item_id: line.itemId } : {}),
+        product_id: line.productId ? Number(line.productId) : null,
+        name_snapshot: line.name.trim(),
+        unit_snapshot: line.unit.trim(),
+        quantity: line.quantity,
+        unit_price: line.price,
+      })));
+      setSelectedOrder(updated);
+      setOrders((current) => current.map((order) => order.id === updated.id ? updated : order));
+      setDraftLines(updated.items.map((item) => ({
+        id: item.id, itemId: item.id, productId: item.product_id ? String(item.product_id) : "",
+        name: item.name_snapshot, quantity: item.quantity, price: item.unit_price, unit: item.unit_snapshot,
+      })));
+      setNextLineId(Math.max(0, ...updated.items.map((item) => item.id)) + 1);
+      setNotice(`Позиции заказа ${updated.order_number} сохранены.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось сохранить позиции заказа");
+    } finally {
+      setOrderBusy(false);
+    }
   }
 
   async function handleUpdateOrder(event: FormEvent<HTMLFormElement>) {
@@ -521,7 +564,20 @@ export default function App() {
                   </div>}
                 </section>
                 {productionJob && token && <ProductionSessionsPanel token={token} job={productionJob} items={selectedOrder.items} employees={productionEmployees} currentUserId={user?.id ?? null} onJobChange={(job) => { setProductionJob(job); setProductionStatusDraft(job.status); }} />}
-                <div className="order-items">{selectedOrder.items.map((item) => <div className="order-item" key={item.id}><span>{item.name_snapshot}<small>{item.quantity} {item.unit_snapshot} × {formatMoney(item.unit_price)}</small></span><b>{formatMoney(item.line_total)}</b></div>)}</div>
+                <form className="order-item-edit-form" onSubmit={handleSaveOrderItems}>
+                  <div className="order-lines-title"><strong>Состав заказа</strong><button className="text-button" type="button" disabled={orderBusy} onClick={() => { setDraftLines((current) => [...current, createDraftLine(nextLineId)]); setNextLineId((id) => id + 1); }}>+ Добавить позицию</button></div>
+                  {draftLines.map((line, index) => <div className="order-item-edit-row" key={line.id}>
+                    <label className="field"><span>Товар</span><select value={line.productId} onChange={(event) => { const product = catalogProducts.find((item) => item.id === Number(event.target.value)); setDraftLines((current) => current.map((item) => item.id === line.id ? { ...item, productId: event.target.value, name: product?.name ?? item.name, unit: product?.unit ?? item.unit } : item)); }}><option value="">Ручная позиция</option>{catalogProducts.filter((product) => product.is_active).map((product) => <option value={product.id} key={product.id}>{product.sku} · {product.name}</option>)}</select></label>
+                    <label className="field"><span>Название {index + 1}</span><input value={line.name} onChange={(event) => updateDraftLine(line.id, "name", event.target.value)} required maxLength={240} /></label>
+                    <label className="field"><span>Кол-во</span><input type="number" min="0.001" step="0.001" value={line.quantity} onChange={(event) => updateDraftLine(line.id, "quantity", event.target.value)} required /></label>
+                    <label className="field"><span>Цена, ₽</span><input type="number" min="0" step="0.01" value={line.price} onChange={(event) => updateDraftLine(line.id, "price", event.target.value)} required /></label>
+                    <label className="field"><span>Ед.</span><input value={line.unit} onChange={(event) => updateDraftLine(line.id, "unit", event.target.value)} required maxLength={24} /></label>
+                    <button className="text-button remove-line" type="button" disabled={orderBusy || draftLines.length === 1 || Boolean(line.itemId && selectedOrder.items.some((item) => item.id === line.itemId && productionJob))} onClick={() => setDraftLines((current) => current.filter((item) => item.id !== line.id))} aria-label="Удалить позицию">Удалить</button>
+                    <div className="draft-line-total">Сумма: {formatMoney((Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.price) || 0)).toFixed(2))}</div>
+                  </div>)}
+                  <div className="order-total"><span>Итого по заказу</span><strong>{formatMoney(draftLines.reduce((sum, line) => sum + Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.price) || 0), 0).toFixed(2))}</strong></div>
+                  <button className="secondary-button" type="submit" disabled={orderBusy}>Сохранить позиции</button>
+                </form>
                 <h3 className="subheading">Платежи</h3>
                 {payments.length > 0 && <p className="payment-status">По платежам поступило: <strong>{formatMoney(payments.reduce((sum, payment) => sum + Number(payment.amount) - Number(payment.refunded_amount), 0).toFixed(2))}</strong> · Возвращено: <strong>{formatMoney(payments.reduce((sum, payment) => sum + Number(payment.refunded_amount), 0).toFixed(2))}</strong></p>}
                 {payments.map((payment) => <div className="payment-row payment-row-expanded" key={payment.id}>
