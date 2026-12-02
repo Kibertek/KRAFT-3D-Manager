@@ -24,6 +24,13 @@ def net_order_funds(
     return payment_total - advance_total + allocations
 
 
+def payment_refundable_amount(
+    payment_amount: Decimal, refunded_amount: Decimal, advance_amount: Decimal
+) -> Decimal:
+    """Return the part of a payment not already refunded or converted to customer advance."""
+    return max(payment_amount - refunded_amount - advance_amount, ZERO)
+
+
 def payment_summary_values(total: Decimal, applied: Decimal) -> dict[str, Decimal | str]:
     """Build the display summary from order-applied funds, not gross payment receipts."""
     return {
@@ -164,7 +171,9 @@ def refund_order_payment(
                 CustomerAdvance.source_order_payment_id == payment.id
             )
         ) or ZERO
-        available = payment.amount - payment.refunded_amount - advance_from_payment
+        available = payment_refundable_amount(
+            payment.amount, payment.refunded_amount, advance_from_payment
+        )
         if amount > available:
             raise ValueError("Refund exceeds the order-applied portion of the payment")
 
