@@ -196,3 +196,13 @@ button:disabled { opacity: .6; cursor: wait; }
 .order-edit-form select:focus, .order-edit-form textarea:focus { border-color: var(--accent); outline: none; }
 .order-edit-form .secondary-button { justify-self: start; }
 @media (max-width: 560px) { .order-edit-form .secondary-button { width: 100%; } }
+
+
+.order-item-edit-form { display: grid; gap: 14px; margin: 18px 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #1b1e26; }
+.order-item-edit-form .order-lines-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.order-item-edit-row { display: grid; grid-template-columns: minmax(150px, 1.4fr) minmax(130px, 1.4fr) minmax(80px, .6fr) minmax(90px, .7fr) minmax(65px, .5fr) auto; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); align-items: end; }
+.order-item-edit-row .field input, .order-item-edit-row .field select { width: 100%; min-width: 0; }
+.order-item-edit-row .draft-line-total { grid-column: 1 / -2; color: var(--muted); font-size: 12px; }
+.order-item-edit-form > .secondary-button { justify-self: start; }
+@media (max-width: 760px) { .order-item-edit-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .order-item-edit-row .draft-line-total { grid-column: 1 / -1; } .order-item-edit-row .remove-line { justify-self: start; } }
+@media (max-width: 480px) { .order-item-edit-form { padding: 10px; } .order-item-edit-row { grid-template-columns: minmax(0, 1fr); } .order-item-edit-form .order-lines-title { align-items: flex-start; flex-direction: column; } .order-item-edit-form > .secondary-button { width: 100%; } }
