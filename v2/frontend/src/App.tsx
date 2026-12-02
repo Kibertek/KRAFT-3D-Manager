@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { authApi, ordersApi, type Customer, type Order, type OrderDetail, type OrderPayment, type CustomerAdvance, type ProductionJob, type User } from "./api";
+import { authApi, ordersApi, type Customer, type Order, type OrderDetail, type OrderPayment, type CustomerAdvance, type ProductionEmployee, type ProductionJob, type User } from "./api";
 
 type AuthMode = "login" | "bootstrap";
 
@@ -23,6 +23,8 @@ export default function App() {
   const [payments, setPayments] = useState<OrderPayment[]>([]);
   const [advances, setAdvances] = useState<CustomerAdvance[]>([]);
   const [productionJob, setProductionJob] = useState<ProductionJob | null>(null);
+  const [productionEmployees, setProductionEmployees] = useState<ProductionEmployee[]>([]);
+  const [responsibleEmployeeId, setResponsibleEmployeeId] = useState("");
   const [orderBusy, setOrderBusy] = useState(false);
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export default function App() {
   useEffect(() => {
     if (!token || !user) return;
     let active = true;
-    Promise.all([ordersApi.list(token), ordersApi.customers(token)]).then(([items, customerRows]) => { if (active) { setOrders(items); setCustomers(customerRows); } }).catch((reason) => {
+    Promise.all([ordersApi.list(token), ordersApi.customers(token), ordersApi.productionEmployees(token)]).then(([items, customerRows, employeeRows]) => { if (active) { setOrders(items); setCustomers(customerRows); setProductionEmployees(employeeRows); } }).catch((reason) => {
       if (active) setError(reason instanceof Error ? reason.message : "Не удалось загрузить заказы");
     });
     return () => { active = false; };
@@ -163,6 +165,7 @@ export default function App() {
       setPayments([]);
       setAdvances([]);
       setProductionJob(null);
+      setResponsibleEmployeeId("");
       setNotice(`Заказ ${created.order_number} создан.`);
       form.reset();
       setDraftLines([createDraftLine(nextLineId)]);
@@ -197,7 +200,7 @@ export default function App() {
     if (!token || !selectedOrder) return;
     setOrderBusy(true); setError(""); setNotice("");
     try {
-      const job = await ordersApi.createProductionJob(token, selectedOrder.id, {});
+      const job = await ordersApi.createProductionJob(token, selectedOrder.id, { responsible_user_id: responsibleEmployeeId ? Number(responsibleEmployeeId) : null });
       const refreshedOrder = await ordersApi.get(token, selectedOrder.id);
       setSelectedOrder(refreshedOrder);
       setProductionJob(job);
@@ -410,12 +413,15 @@ export default function App() {
                   <div className="production-job-heading"><h3 className="subheading">Производство</h3>{productionJob && <span className="panel-tag">ЗАДАНИЕ #{productionJob.id}</span>}</div>
                   {productionJob ? <div className="production-job-summary">
                     <p>Статус: <strong>{productionStatusLabel(productionJob.status)}</strong></p>
-                    <p>Ответственный: <strong>{productionJob.responsible_user_id ? `Сотрудник #${productionJob.responsible_user_id}` : "Не назначен"}</strong></p>
+                    <p>Ответственный: <strong>{productionJob.responsible_user_id ? productionEmployees.find((employee) => employee.id === productionJob.responsible_user_id)?.display_name ?? `Сотрудник #${productionJob.responsible_user_id}` : "Не назначен"}</strong></p>
                     {productionJob.planned_start_at && <p>План начала: {new Date(productionJob.planned_start_at).toLocaleString("ru-RU")}</p>}
                     {productionJob.planned_end_at && <p>План окончания: {new Date(productionJob.planned_end_at).toLocaleString("ru-RU")}</p>}
                   </div> : <div className="production-job-summary">
                     <p className="form-hint">Заказ ещё не передан в производство.</p>
-                    {["new", "accepted_for_work", "waiting_for_production"].includes(selectedOrder.status) && <button className="secondary-button" type="button" onClick={() => void handleCreateProductionJob()} disabled={orderBusy}>Создать производственное задание</button>}
+                    {["new", "accepted_for_work", "waiting_for_production"].includes(selectedOrder.status) && <>
+                      <label className="field production-responsible-select"><span>Ответственный сотрудник</span><select value={responsibleEmployeeId} onChange={(event) => setResponsibleEmployeeId(event.target.value)}><option value="">Не назначен</option>{productionEmployees.map((employee) => <option value={employee.id} key={employee.id}>{employee.display_name}</option>)}</select></label>
+                      <button className="secondary-button" type="button" onClick={() => void handleCreateProductionJob()} disabled={orderBusy}>Создать производственное задание</button>
+                    </>}
                   </div>}
                 </section>
                 <div className="order-items">{selectedOrder.items.map((item) => <div className="order-item" key={item.id}><span>{item.name_snapshot}<small>{item.quantity} {item.unit_snapshot} × {formatMoney(item.unit_price)}</small></span><b>{formatMoney(item.line_total)}</b></div>)}</div>
