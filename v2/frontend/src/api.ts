@@ -1,2 +1,117 @@
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "/api/v1").replace(/\/$/, "");
 
-// orders API additions placeholder
+export type User = {
+  id: number;
+  email: string;
+  display_name: string;
+  is_active: boolean;
+  role_codes: string[];
+};
+
+export type OrderItem = {
+  id: number;
+  order_id: number;
+  product_id: number | null;
+  sku_snapshot: string | null;
+  name_snapshot: string;
+  unit_snapshot: string;
+  quantity: string;
+  unit_price: string;
+  line_total: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Order = {
+  id: number;
+  order_number: string;
+  customer_id: number | null;
+  status: string;
+  payment_status: string;
+  total_amount: string;
+  due_at: string | null;
+  planned_production_end_at: string | null;
+  notes: string | null;
+  created_by: number | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type OrderDetail = Order & { items: OrderItem[] };
+
+export type OrderPayment = {
+  id: number;
+  order_id: number;
+  amount: string;
+  refunded_amount: string;
+  method: string;
+  external_reference: string | null;
+  note: string | null;
+  received_by: number | null;
+  created_at: string;
+};
+
+type TokenResponse = { access_token: string; token_type: string; expires_in: number };
+
+async function request<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Content-Type", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = body?.detail;
+    throw new Error(typeof detail === "string" ? detail : `Request failed (${response.status})`);
+  }
+  return body as T;
+}
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    request<TokenResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  bootstrap: (payload: { bootstrap_token: string; email: string; password: string; display_name: string }) =>
+    request<TokenResponse>("/auth/bootstrap-admin", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  me: (token: string) => request<User>("/auth/me", {}, token),
+  listUsers: (token: string) => request<User[]>("/auth/users", {}, token),
+  updateUserRole: (token: string, userId: number, roleCode: string) =>
+    request<User>(`/auth/users/${userId}/role`, {
+      method: "PUT",
+      body: JSON.stringify({ role_code: roleCode }),
+    }, token),
+  createUser: (
+    token: string,
+    payload: { email: string; password: string; display_name: string; role_code: string },
+  ) =>
+    request<User>("/auth/users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }, token),
+};
+
+export const ordersApi = {
+  list: (token: string) => request<Order[]>("/module-b/orders?limit=100", {}, token),
+  get: (token: string, orderId: number) => request<OrderDetail>(`/module-b/orders/${orderId}`, {}, token),
+  create: (token: string, payload: {
+    order_number: string;
+    status: "draft" | "new";
+    notes?: string;
+    items: { name_snapshot: string; quantity: string; unit_price: string; unit_snapshot: string }[];
+  }) => request<OrderDetail>("/module-b/orders", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  }, token),
+  payments: (token: string, orderId: number) =>
+    request<OrderPayment[]>(`/module-b/orders/${orderId}/payments`, {}, token),
+  addPayment: (token: string, orderId: number, payload: { amount: string; method: string; note?: string }) =>
+    request<OrderPayment>(`/module-b/orders/${orderId}/payments`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }, token),
+};
