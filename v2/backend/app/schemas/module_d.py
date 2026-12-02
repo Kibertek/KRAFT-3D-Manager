@@ -76,6 +76,7 @@ class SessionMaterialInput(BaseModel):
 
 class ProductionSessionFinish(BaseModel):
     actual_minutes: int = Field(gt=0)
+    produced_quantity: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
     materials: list[SessionMaterialInput] = Field(min_length=1)
 
 
@@ -95,6 +96,7 @@ class ProductionSessionResponse(BaseModel):
     status: str
     estimated_minutes: int | None
     actual_minutes: int | None
+    produced_quantity: Decimal | None
     started_at: datetime
     ended_at: datetime | None
     failure_reason: str | None

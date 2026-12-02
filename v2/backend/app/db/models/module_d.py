@@ -94,6 +94,7 @@ class ProductionSession(Base):
         CheckConstraint("status IN ('printing','completed','failed')", name="ck_production_session_status"),
         CheckConstraint("estimated_minutes IS NULL OR estimated_minutes > 0", name="ck_production_session_estimate_positive"),
         CheckConstraint("actual_minutes IS NULL OR actual_minutes > 0", name="ck_production_session_actual_positive"),
+        CheckConstraint("produced_quantity IS NULL OR produced_quantity > 0", name="ck_production_session_quantity_positive"),
         Index("ix_production_sessions_batch_started", "production_batch_id", "started_at"),
     )
 
@@ -106,6 +107,7 @@ class ProductionSession(Base):
     status: Mapped[str] = mapped_column(String(20), default="printing", server_default="printing")
     estimated_minutes: Mapped[int | None] = mapped_column()
     actual_minutes: Mapped[int | None] = mapped_column()
+    produced_quantity: Mapped[Decimal | None] = mapped_column(Numeric(12, 3))
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure_reason: Mapped[str | None] = mapped_column(Text)

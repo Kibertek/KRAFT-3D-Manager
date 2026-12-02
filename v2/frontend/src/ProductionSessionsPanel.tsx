@@ -19,6 +19,7 @@ export default function ProductionSessionsPanel({ token, job, items, employees, 
   const [operatorId, setOperatorId] = useState(currentUserId ? String(currentUserId) : "");
   const [estimate, setEstimate] = useState("");
   const [actualMinutes, setActualMinutes] = useState("");
+  const [producedQuantity, setProducedQuantity] = useState("1");
   const [materialName, setMaterialName] = useState("PETG");
   const [grams, setGrams] = useState("");
   const [failureReason, setFailureReason] = useState("");
@@ -66,9 +67,10 @@ export default function ProductionSessionsPanel({ token, job, items, employees, 
     try {
       await ordersApi.finishProductionSession(token, sessionId, {
         actual_minutes: Number(actualMinutes),
+        produced_quantity: producedQuantity,
         materials: [{ material_name: materialName.trim(), consumed_grams: grams }],
       });
-      await refresh(); setActualMinutes(""); setGrams("");
+      await refresh(); setActualMinutes(""); setProducedQuantity("1"); setGrams("");
     } catch (e) { setError(e instanceof Error ? e.message : "Не удалось завершить печать"); }
     finally { setBusy(false); }
   }
@@ -110,13 +112,14 @@ export default function ProductionSessionsPanel({ token, job, items, employees, 
     {sessions.map((session) => <div className="production-session-card" key={session.id}>
       <div className="production-session-title"><strong>{"Сессия #" + session.id}</strong><span>{session.status === "printing" ? "Печатается" : session.status === "completed" ? "Завершена" : "Неудачная"}</span></div>
       <p>Принтер: {printers.find((p) => p.id === session.printer_id)?.name ?? "#" + session.printer_id} · Оператор: {employees.find((p) => p.id === session.operator_user_id)?.display_name ?? "#" + session.operator_user_id}</p>
-      <p>Начало: {new Date(session.started_at).toLocaleString("ru-RU")} · Оценка: {session.estimated_minutes ?? "не указана"} мин{session.actual_minutes ? " · Факт: " + session.actual_minutes + " мин" : ""}</p>
+      <p>Начало: {new Date(session.started_at).toLocaleString("ru-RU")} · Оценка: {session.estimated_minutes ?? "не указана"} мин{session.actual_minutes ? " · Факт: " + session.actual_minutes + " мин" : ""}{session.produced_quantity ? " · Изготовлено: " + session.produced_quantity : ""}</p>
       {session.failure_reason && <p className="form-hint">Причина: {session.failure_reason}</p>}
       {session.status === "printing" && <div className="production-session-finish">
         <label className="field"><span>Фактическое время, мин</span><input type="number" min="1" value={actualMinutes} onChange={(e) => setActualMinutes(e.target.value)} /></label>
+        <label className="field"><span>Годных изделий</span><input type="number" min="0.001" step="0.001" value={producedQuantity} onChange={(e) => setProducedQuantity(e.target.value)} /></label>
         <label className="field"><span>Материал</span><input value={materialName} onChange={(e) => setMaterialName(e.target.value)} /></label>
         <label className="field"><span>Расход, г</span><input type="number" min="0.001" step="0.001" value={grams} onChange={(e) => setGrams(e.target.value)} /></label>
-        <button className="secondary-button" type="button" disabled={busy || !actualMinutes || !grams} onClick={() => void finish(session.id)}>Завершить</button>
+        <button className="secondary-button" type="button" disabled={busy || !actualMinutes || !producedQuantity || !grams} onClick={() => void finish(session.id)}>Завершить</button>
         <label className="field"><span>Причина неудачи</span><input value={failureReason} onChange={(e) => setFailureReason(e.target.value)} placeholder="Например, отрыв детали" /></label>
         <button className="text-button" type="button" disabled={busy || !failureReason.trim()} onClick={() => void fail(session.id)}>Отметить неудачной</button>
       </div>}

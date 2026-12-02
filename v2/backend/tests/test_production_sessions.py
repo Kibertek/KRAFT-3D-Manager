@@ -29,6 +29,14 @@ def test_session_finish_requires_positive_time_and_material() -> None:
         ])
     with pytest.raises(ValidationError):
         SessionMaterialInput(material_name="PETG", consumed_grams=Decimal(0))
+    with pytest.raises(ValidationError):
+        ProductionSessionFinish(actual_minutes=12, produced_quantity=Decimal(0), materials=[
+            {"material_name": "PETG", "consumed_grams": "1.5"}
+        ])
+    valid = ProductionSessionFinish(actual_minutes=12, produced_quantity=Decimal("3"), materials=[
+        {"material_name": "PETG", "consumed_grams": "1.5"}
+    ])
+    assert valid.produced_quantity == Decimal("3")
 
 
 def test_failed_session_can_record_actual_time_and_material() -> None:

@@ -162,6 +162,7 @@ def finish_print_session(
 
     session.status = "completed"
     session.actual_minutes = payload.actual_minutes
+    session.produced_quantity = payload.produced_quantity
     session.ended_at = datetime.now(UTC)
     for name, consumed_grams in material_rows:
         db.add(ProductionSessionMaterial(
