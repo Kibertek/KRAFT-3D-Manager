@@ -13,3 +13,13 @@ def test_auth_me_requires_bearer_token() -> None:
 def test_login_route_is_registered() -> None:
     response = client.post("/api/v1/auth/login", json={"email": "not-an-email", "password": "x"})
     assert response.status_code == 422
+
+
+def test_admin_user_list_requires_authentication() -> None:
+    response = client.get("/api/v1/auth/users")
+    assert response.status_code == 401
+
+
+def test_admin_role_update_requires_authentication() -> None:
+    response = client.put("/api/v1/auth/users/1/role", json={"role_code": "operator"})
+    assert response.status_code == 401
