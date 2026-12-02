@@ -162,7 +162,7 @@ export const ordersApi = {
     customer_id?: number | null;
     status: "draft" | "new";
     notes?: string;
-    items: { name_snapshot: string; quantity: string; unit_price: string; unit_snapshot: string }[];
+    items: { product_id?: number | null; sku_snapshot?: string | null; name_snapshot: string; quantity: string; unit_price: string; unit_snapshot: string }[];
   }) => request<OrderDetail>("/module-b/orders", {
     method: "POST",
     body: JSON.stringify(payload),
