@@ -475,7 +475,7 @@ export default function App() {
                     </>}
                   </div>}
                 </section>
-                {productionJob && token && <ProductionSessionsPanel token={token} job={productionJob} items={selectedOrder.items} employees={productionEmployees} currentUserId={user?.id ?? null} />}
+                {productionJob && token && <ProductionSessionsPanel token={token} job={productionJob} items={selectedOrder.items} employees={productionEmployees} currentUserId={user?.id ?? null} onJobChange={(job) => { setProductionJob(job); setProductionStatusDraft(job.status); }} />}
                 <div className="order-items">{selectedOrder.items.map((item) => <div className="order-item" key={item.id}><span>{item.name_snapshot}<small>{item.quantity} {item.unit_snapshot} × {formatMoney(item.unit_price)}</small></span><b>{formatMoney(item.line_total)}</b></div>)}</div>
                 <h3 className="subheading">Платежи</h3>
                 {payments.length > 0 && <p className="payment-status">По платежам поступило: <strong>{formatMoney(payments.reduce((sum, payment) => sum + Number(payment.amount) - Number(payment.refunded_amount), 0).toFixed(2))}</strong> · Возвращено: <strong>{formatMoney(payments.reduce((sum, payment) => sum + Number(payment.refunded_amount), 0).toFixed(2))}</strong></p>}
