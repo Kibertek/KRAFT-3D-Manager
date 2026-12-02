@@ -42,6 +42,14 @@ class OrderUpdate(BaseModel):
     notes: str | None = None
 
 
+class OrderItemUpdate(OrderItemCreate):
+    item_id: int | None = None
+
+
+class OrderItemsReplace(BaseModel):
+    items: list[OrderItemUpdate] = Field(min_length=1)
+
+
 class OrderItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
