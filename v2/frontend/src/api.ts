@@ -41,6 +41,8 @@ export type Order = {
 
 export type OrderDetail = Order & { items: OrderItem[] };
 
+export type CustomerAdvance = { id: number; customer_id: number; original_amount: string; balance_amount: string; source_order_payment_id: number | null; note: string | null; created_by: number | null; created_at: string };
+
 export type OrderPayment = {
   id: number;
   order_id: number;
@@ -118,4 +120,8 @@ export const ordersApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }, token),
+  advances: (token: string, customerId: number) => request<CustomerAdvance[]>(`/module-b/customers/${customerId}/advances`, {}, token),
+  refundPayment: (token: string, paymentId: number, payload: { amount: string; reason: string }) => request(`/module-b/payments/${paymentId}/refund`, { method: "POST", body: JSON.stringify(payload) }, token),
+  allocateAdvance: (token: string, advanceId: number, payload: { order_id: number; amount: string }) => request(`/module-b/advances/${advanceId}/allocations`, { method: "POST", body: JSON.stringify(payload) }, token),
+  refundAdvance: (token: string, advanceId: number, payload: { amount: string; reason: string }) => request(`/module-b/advances/${advanceId}/refund`, { method: "POST", body: JSON.stringify(payload) }, token),
 };
