@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.services.module_b import payment_status, record_order_payment
+from app.services.module_b import net_order_funds, payment_status, record_order_payment
 
 
 @pytest.mark.parametrize(
@@ -37,3 +37,10 @@ def test_payment_service_requires_method_before_database_access() -> None:
             amount=Decimal("1.00"),
             method=" ",
         )
+
+
+def test_overpayment_is_excluded_from_order_funds_until_advance_allocation() -> None:
+    # 120 received for a 100 order: 20 is held as advance, not counted twice.
+    assert net_order_funds(Decimal("120.00"), Decimal("20.00"), Decimal("0.00")) == Decimal("100.00")
+    # Allocating that 20 to a different order applies it there once.
+    assert net_order_funds(Decimal("0.00"), Decimal("0.00"), Decimal("20.00")) == Decimal("20.00")
