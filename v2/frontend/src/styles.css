@@ -188,3 +188,11 @@ button:disabled { opacity: .6; cursor: wait; }
 .catalog-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; color: var(--muted); font-size: 11px; }
 @media (max-width: 760px) { .catalog-columns { grid-template-columns: 1fr; } .catalog-products { grid-column: auto; } }
 @media (max-width: 560px) { .catalog-products .catalog-form { grid-template-columns: 1fr; } .catalog-products .catalog-form .primary-button { grid-column: auto; } .catalog-footer { align-items: flex-start; flex-direction: column; } .catalog-form .primary-button { width: 100%; } }
+
+
+.order-edit-form { display: grid; gap: 12px; margin: 18px 0 20px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #1b1e26; }
+.order-edit-form select, .order-edit-form textarea { width: 100%; padding: 10px 12px; border: 1px solid #343741; border-radius: 9px; background: #14161c; color: #f3f4f6; font: inherit; font-size: 12px; resize: vertical; }
+.order-edit-form select { min-height: 40px; }
+.order-edit-form select:focus, .order-edit-form textarea:focus { border-color: var(--accent); outline: none; }
+.order-edit-form .secondary-button { justify-self: start; }
+@media (max-width: 560px) { .order-edit-form .secondary-button { width: 100%; } }
