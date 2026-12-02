@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
@@ -6,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -57,3 +59,70 @@ class ProductionJobResponsibleHistory(Base):
     changed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     reason: Mapped[str | None] = mapped_column(String(500))
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProductionPrinter(Base):
+    __tablename__ = "production_printers"
+    __table_args__ = (UniqueConstraint("name", name="uq_production_printers_name"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    is_active: Mapped[bool] = mapped_column(default=True, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProductionBatch(Base):
+    __tablename__ = "production_batches"
+    __table_args__ = (
+        UniqueConstraint("production_job_id", "order_item_id", name="uq_production_batch_job_item"),
+        CheckConstraint("planned_quantity > 0", name="ck_production_batch_quantity_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    production_job_id: Mapped[int] = mapped_column(
+        ForeignKey("production_jobs.id", ondelete="RESTRICT"), index=True
+    )
+    order_item_id: Mapped[int] = mapped_column(ForeignKey("order_items.id", ondelete="RESTRICT"))
+    product_name_snapshot: Mapped[str] = mapped_column(String(240))
+    planned_quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProductionSession(Base):
+    __tablename__ = "production_sessions"
+    __table_args__ = (
+        CheckConstraint("status IN ('printing','completed','failed')", name="ck_production_session_status"),
+        CheckConstraint("estimated_minutes IS NULL OR estimated_minutes > 0", name="ck_production_session_estimate_positive"),
+        CheckConstraint("actual_minutes IS NULL OR actual_minutes > 0", name="ck_production_session_actual_positive"),
+        Index("ix_production_sessions_batch_started", "production_batch_id", "started_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    production_batch_id: Mapped[int] = mapped_column(
+        ForeignKey("production_batches.id", ondelete="RESTRICT"), index=True
+    )
+    printer_id: Mapped[int] = mapped_column(ForeignKey("production_printers.id", ondelete="RESTRICT"))
+    operator_user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    status: Mapped[str] = mapped_column(String(20), default="printing", server_default="printing")
+    estimated_minutes: Mapped[int | None] = mapped_column()
+    actual_minutes: Mapped[int | None] = mapped_column()
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failure_reason: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class ProductionSessionMaterial(Base):
+    __tablename__ = "production_session_materials"
+    __table_args__ = (
+        CheckConstraint("consumed_grams > 0", name="ck_production_session_material_grams_positive"),
+        Index("ix_production_session_materials_session", "production_session_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    production_session_id: Mapped[int] = mapped_column(
+        ForeignKey("production_sessions.id", ondelete="RESTRICT")
+    )
+    material_name: Mapped[str] = mapped_column(String(160))
+    consumed_grams: Mapped[Decimal] = mapped_column(Numeric(12, 3))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
