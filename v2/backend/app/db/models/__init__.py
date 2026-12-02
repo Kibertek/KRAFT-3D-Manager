@@ -13,6 +13,7 @@ from app.db.models.module_a import (
     User,
     UserRole,
 )
+from app.db.models.module_d import ProductionJob
 from app.db.models.module_b import (
     CustomerAdvance,
     CustomerAdvanceAllocation,
@@ -49,4 +50,3 @@ __all__ = [
     "UserRole",
 ]
 
-from app.db.models.module_d import ProductionJob
