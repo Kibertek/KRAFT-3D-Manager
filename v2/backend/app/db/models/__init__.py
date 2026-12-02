@@ -38,6 +38,7 @@ __all__ = [
     "OrderPayment",
     "OrderPaymentRefund",
     "Permission",
+    "ProductionJob",
     "Product",
     "ProductCategory",
     "ProductExternalIdentifier",
@@ -47,3 +48,5 @@ __all__ = [
     "User",
     "UserRole",
 ]
+
+from app.db.models.module_d import ProductionJob
