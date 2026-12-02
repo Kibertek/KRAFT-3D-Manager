@@ -24,7 +24,11 @@ export default function App() {
   const [advances, setAdvances] = useState<CustomerAdvance[]>([]);
   const [productionJob, setProductionJob] = useState<ProductionJob | null>(null);
   const [productionEmployees, setProductionEmployees] = useState<ProductionEmployee[]>([]);
-  const [responsibleEmployeeId, setResponsibleEmployeeId] = useState("");\n  const [productionStatusDraft, setProductionStatusDraft] = useState("planned");\n  const [productionResponsibleDraft, setProductionResponsibleDraft] = useState("");\n  const [productionChangeReason, setProductionChangeReason] = useState("");\n  const [productionHistory, setProductionHistory] = useState<ProductionResponsibleHistory[]>([]);
+  const [responsibleEmployeeId, setResponsibleEmployeeId] = useState("");
+  const [productionStatusDraft, setProductionStatusDraft] = useState("planned");
+  const [productionResponsibleDraft, setProductionResponsibleDraft] = useState("");
+  const [productionChangeReason, setProductionChangeReason] = useState("");
+  const [productionHistory, setProductionHistory] = useState<ProductionResponsibleHistory[]>([]);
   const [orderBusy, setOrderBusy] = useState(false);
 
   useEffect(() => {
@@ -275,7 +279,8 @@ export default function App() {
     const data = new FormData(event.currentTarget);
     const refundAmount = String(data.get("refund_amount") ?? "");
     const refundReason = String(data.get("refund_reason") ?? "").trim();
-    if (!window.confirm(`Подтвердить возврат ${refundAmount} ₽ по платежу #${paymentId}?\nПричина: ${refundReason}`)) return;
+    if (!window.confirm(`Подтвердить возврат ${refundAmount} ₽ по платежу #${paymentId}?
+Причина: ${refundReason}`)) return;
     setOrderBusy(true); setError(""); setNotice("");
     try {
       await ordersApi.refundPayment(token, paymentId, { amount: refundAmount, reason: refundReason });
@@ -306,7 +311,8 @@ export default function App() {
     const data = new FormData(event.currentTarget);
     const refundAmount = String(data.get("advance_refund_amount") ?? "");
     const refundReason = String(data.get("advance_refund_reason") ?? "").trim();
-    if (!window.confirm(`Подтвердить возврат аванса ${refundAmount} ₽?\nПричина: ${refundReason}`)) return;
+    if (!window.confirm(`Подтвердить возврат аванса ${refundAmount} ₽?
+Причина: ${refundReason}`)) return;
     setOrderBusy(true); setError(""); setNotice("");
     try {
       await ordersApi.refundAdvance(token, advanceId, { amount: refundAmount, reason: refundReason });
