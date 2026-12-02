@@ -26,5 +26,6 @@ def test_module_a_b_and_d_tables_are_registered() -> None:
         "customer_advance_refunds",
         "finance_transactions",
         "production_jobs",
+        "production_job_responsible_history",
     }
     assert expected <= set(Base.metadata.tables)
