@@ -153,17 +153,21 @@ def finish_print_session(
     if session.status != "printing":
         raise HTTPException(status_code=409, detail="Only active print sessions can be finished")
 
+    material_rows = [
+        (material.material_name.strip(), material.consumed_grams)
+        for material in payload.materials
+    ]
+    if any(not name for name, _grams in material_rows):
+        raise HTTPException(status_code=422, detail="Material name is required")
+
     session.status = "completed"
     session.actual_minutes = payload.actual_minutes
     session.ended_at = datetime.now(UTC)
-    for material in payload.materials:
-        name = material.material_name.strip()
-        if not name:
-            raise HTTPException(status_code=422, detail="Material name is required")
+    for name, consumed_grams in material_rows:
         db.add(ProductionSessionMaterial(
             production_session_id=session.id,
             material_name=name,
-            consumed_grams=material.consumed_grams,
+            consumed_grams=consumed_grams,
         ))
     db.commit()
     db.refresh(session)
@@ -187,18 +191,22 @@ def fail_print_session(
     reason = payload.failure_reason.strip()
     if not reason:
         raise HTTPException(status_code=422, detail="Failure reason is required")
+    material_rows = [
+        (material.material_name.strip(), material.consumed_grams)
+        for material in payload.materials
+    ]
+    if any(not name for name, _grams in material_rows):
+        raise HTTPException(status_code=422, detail="Material name is required")
+
     session.status = "failed"
     session.failure_reason = reason
     session.actual_minutes = payload.actual_minutes
     session.ended_at = datetime.now(UTC)
-    for material in payload.materials:
-        name = material.material_name.strip()
-        if not name:
-            raise HTTPException(status_code=422, detail="Material name is required")
+    for name, consumed_grams in material_rows:
         db.add(ProductionSessionMaterial(
             production_session_id=session.id,
             material_name=name,
-            consumed_grams=material.consumed_grams,
+            consumed_grams=consumed_grams,
         ))
     db.commit()
     db.refresh(session)

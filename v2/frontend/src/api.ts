@@ -126,7 +126,7 @@ export const ordersApi = {
   productionSessions: (token: string, jobId: number) => request<ProductionSession[]>("/production/jobs/" + jobId + "/sessions", {}, token),
   startProductionSession: (token: string, jobId: number, payload: { order_item_id: number; printer_id: number; operator_user_id: number; estimated_minutes?: number }) => request<ProductionSession>("/production/jobs/" + jobId + "/sessions", { method: "POST", body: JSON.stringify(payload) }, token),
   finishProductionSession: (token: string, sessionId: number, payload: { actual_minutes: number; materials: { material_name: string; consumed_grams: string }[] }) => request<ProductionSession>("/production/sessions/" + sessionId + "/finish", { method: "POST", body: JSON.stringify(payload) }, token),
-  failProductionSession: (token: string, sessionId: number, failure_reason: string) => request<ProductionSession>("/production/sessions/" + sessionId + "/fail", { method: "POST", body: JSON.stringify({ failure_reason }) }, token),
+  failProductionSession: (token: string, sessionId: number, payload: { failure_reason: string; actual_minutes?: number; materials?: { material_name: string; consumed_grams: string }[] }) => request<ProductionSession>(`/production/sessions/${sessionId}/fail`, { method: "POST", body: JSON.stringify(payload) }, token),
   productionJob: (token: string, orderId: number) =>
     request<ProductionJob>(`/production/orders/${orderId}/job`, {}, token),
   updateProductionJob: (token: string, jobId: number, payload: { status?: string; responsible_user_id?: number | null; reason?: string }) =>

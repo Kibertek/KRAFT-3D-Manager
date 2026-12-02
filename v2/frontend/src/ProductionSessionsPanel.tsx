@@ -75,10 +75,18 @@ export default function ProductionSessionsPanel({ token, job, items, employees, 
 
   async function fail(sessionId: number) {
     if (!failureReason.trim()) return;
+    if (grams.trim() && !materialName.trim()) {
+      setError("Укажите материал для записанного расхода");
+      return;
+    }
     setBusy(true); setError("");
     try {
-      await ordersApi.failProductionSession(token, sessionId, failureReason.trim());
-      await refresh(); setFailureReason("");
+      await ordersApi.failProductionSession(token, sessionId, {
+        failure_reason: failureReason.trim(),
+        actual_minutes: actualMinutes ? Number(actualMinutes) : undefined,
+        materials: grams.trim() ? [{ material_name: materialName.trim(), consumed_grams: grams }] : [],
+      });
+      await refresh(); setFailureReason(""); setActualMinutes(""); setGrams("");
     } catch (e) { setError(e instanceof Error ? e.message : "Не удалось сохранить неудачную сессию"); }
     finally { setBusy(false); }
   }
