@@ -1,15 +1,21 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from decimal import Decimal, ROUND_HALF_UP
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.db.models import (
+    Customer,
     CustomerAdvance,
     CustomerAdvanceAllocation,
     CustomerAdvanceRefund,
     Order,
+    OrderItem,
     OrderPayment,
     OrderPaymentRefund,
+    Product,
     User,
 )
 from app.schemas.module_b import (
@@ -17,8 +23,12 @@ from app.schemas.module_b import (
     AdvanceAllocationResponse,
     AdvanceRefundResponse,
     AdvanceResponse,
+    OrderCreate,
+    OrderDetailResponse,
+    OrderItemResponse,
     OrderPaymentCreate,
     OrderPaymentResponse,
+    OrderResponse,
     PaymentRefundResponse,
     RefundCreate,
 )
@@ -30,12 +40,121 @@ from app.services.module_b import (
 )
 
 router = APIRouter(prefix="/module-b", tags=["orders and payments"])
+CENT = Decimal("0.01")
 
 
 def _service_error(error: ValueError) -> HTTPException:
     message = str(error)
     code = status.HTTP_404_NOT_FOUND if "not found" in message.lower() else status.HTTP_409_CONFLICT
     return HTTPException(status_code=code, detail=message)
+
+
+@router.post("/orders", response_model=OrderDetailResponse, status_code=status.HTTP_201_CREATED)
+def create_order(
+    payload: OrderCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OrderDetailResponse:
+    if payload.customer_id is not None and db.get(Customer, payload.customer_id) is None:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    order = Order(
+        order_number=payload.order_number.strip(),
+        customer_id=payload.customer_id,
+        status=payload.status,
+        payment_status="unpaid",
+        total_amount=Decimal("0.00"),
+        due_at=payload.due_at,
+        planned_production_end_at=payload.planned_production_end_at,
+        notes=payload.notes,
+        created_by=user.id,
+    )
+    if not order.order_number:
+        raise HTTPException(status_code=422, detail="Order number is required")
+
+    db.add(order)
+    try:
+        db.flush()
+        item_rows: list[OrderItem] = []
+        total = Decimal("0.00")
+        for item in payload.items:
+            product = db.get(Product, item.product_id) if item.product_id is not None else None
+            if item.product_id is not None and product is None:
+                raise HTTPException(status_code=404, detail="Product not found")
+            name = product.name if product is not None else item.name_snapshot
+            if not name or not name.strip():
+                raise HTTPException(status_code=422, detail="Order item name is required")
+            quantity = item.quantity
+            unit_price = item.unit_price
+            line_total = (quantity * unit_price).quantize(CENT, rounding=ROUND_HALF_UP)
+            row = OrderItem(
+                order_id=order.id,
+                product_id=product.id if product is not None else None,
+                sku_snapshot=product.sku if product is not None else item.sku_snapshot,
+                name_snapshot=name.strip(),
+                unit_snapshot=product.unit if product is not None else item.unit_snapshot.strip(),
+                quantity=quantity,
+                unit_price=unit_price,
+                line_total=line_total,
+            )
+            item_rows.append(row)
+            total += line_total
+        db.add_all(item_rows)
+        order.total_amount = total.quantize(CENT, rounding=ROUND_HALF_UP)
+        db.commit()
+        db.refresh(order)
+        for row in item_rows:
+            db.refresh(row)
+        return OrderDetailResponse(
+            **OrderResponse.model_validate(order).model_dump(),
+            items=[OrderItemResponse.model_validate(row) for row in item_rows],
+        )
+    except HTTPException:
+        db.rollback()
+        raise
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Order number already exists") from error
+    except Exception:
+        db.rollback()
+        raise
+
+
+@router.get("/orders", response_model=list[OrderResponse])
+def list_orders(
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> list[Order]:
+    return list(
+        db.scalars(
+            select(Order)
+            .order_by(Order.created_at.desc(), Order.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+    )
+
+
+@router.get("/orders/{order_id}", response_model=OrderDetailResponse)
+def get_order(
+    order_id: int,
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OrderDetailResponse:
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    items = list(
+        db.scalars(
+            select(OrderItem).where(OrderItem.order_id == order_id).order_by(OrderItem.id)
+        )
+    )
+    return OrderDetailResponse(
+        **OrderResponse.model_validate(order).model_dump(),
+        items=[OrderItemResponse.model_validate(item) for item in items],
+    )
 
 
 @router.get("/orders/{order_id}/payments", response_model=list[OrderPaymentResponse])
@@ -109,6 +228,8 @@ def list_customer_advances(
     _user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[CustomerAdvance]:
+    if db.get(Customer, customer_id) is None:
+        raise HTTPException(status_code=404, detail="Customer not found")
     return list(
         db.scalars(
             select(CustomerAdvance)
