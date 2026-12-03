@@ -49,6 +49,12 @@ def order_payment_summary(db: Session, order_id: int) -> dict[str, Decimal | str
     return payment_summary_values(order.total_amount, _net_received(db, order_id))
 
 
+def validate_order_total(total: Decimal, applied_amount: Decimal) -> None:
+    """Prevent order edits from turning already-applied funds into untracked overpayment."""
+    if total < applied_amount:
+        raise ValueError("Order total cannot be lower than funds already applied")
+
+
 def payment_status(total: Decimal, net_received: Decimal) -> str:
     """Return the order payment state from the order total and net applied funds."""
     if net_received <= ZERO:
@@ -72,6 +78,7 @@ def refresh_order_total(db: Session, order_id: int) -> Order:
     )
     order.total_amount = total or ZERO
     net_received = _net_received(db, order_id)
+    validate_order_total(order.total_amount, net_received)
     order.payment_status = payment_status(order.total_amount, net_received)
     db.commit()
     db.refresh(order)
