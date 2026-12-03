@@ -8,6 +8,7 @@ from app.services.module_b import (
     payment_status,
     payment_summary_values,
     record_order_payment,
+    validate_order_total,
 )
 
 
@@ -88,3 +89,22 @@ def test_payment_summary_uses_order_applied_funds(
         "amount_due": due,
         "payment_status": expected_status,
     }
+
+
+@pytest.mark.parametrize(
+    ("total", "applied"),
+    [
+        (Decimal("100.00"), Decimal("100.00")),
+        (Decimal("120.00"), Decimal("100.00")),
+        (Decimal("100.00"), Decimal("0.00")),
+    ],
+)
+def test_order_total_may_equal_or_exceed_applied_funds(
+    total: Decimal, applied: Decimal
+) -> None:
+    validate_order_total(total, applied)
+
+
+def test_order_total_cannot_fall_below_applied_funds() -> None:
+    with pytest.raises(ValueError, match="funds already applied"):
+        validate_order_total(Decimal("99.99"), Decimal("100.00"))
