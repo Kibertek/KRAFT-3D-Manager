@@ -128,9 +128,6 @@ def create_order(
     except HTTPException:
         db.rollback()
         raise
-    except ValueError as error:
-        db.rollback()
-        raise _service_error(error) from error
     except IntegrityError as error:
         db.rollback()
         raise HTTPException(status_code=409, detail="Order number already exists") from error
@@ -305,6 +302,9 @@ def replace_order_items(
     except HTTPException:
         db.rollback()
         raise
+    except ValueError as error:
+        db.rollback()
+        raise _service_error(error) from error
     except IntegrityError as error:
         db.rollback()
         raise HTTPException(status_code=409, detail="Order items conflict with existing production data") from error
