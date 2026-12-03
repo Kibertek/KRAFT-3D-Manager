@@ -193,6 +193,20 @@ def update_order(
         customer_id = changes["customer_id"]
         if customer_id is not None and db.get(Customer, customer_id) is None:
             raise HTTPException(status_code=404, detail="Customer not found")
+        if customer_id != order.customer_id:
+            has_payments = db.scalar(
+                select(OrderPayment.id).where(OrderPayment.order_id == order_id).limit(1)
+            )
+            has_advance_allocations = db.scalar(
+                select(CustomerAdvanceAllocation.id)
+                .where(CustomerAdvanceAllocation.order_id == order_id)
+                .limit(1)
+            )
+            if has_payments or has_advance_allocations:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Customer cannot be changed after payments or advance allocations exist",
+                )
         order.customer_id = customer_id
     if "notes" in changes:
         order.notes = changes["notes"]
