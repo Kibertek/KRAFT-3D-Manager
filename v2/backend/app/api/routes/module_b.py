@@ -180,7 +180,7 @@ def update_order(
     _user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> OrderDetailResponse:
-    order = db.get(Order, order_id)
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
 
