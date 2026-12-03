@@ -151,3 +151,89 @@ def test_complete_customer_payment_advance_and_refund_cycle(db_session: Session)
     persisted_payment = db_session.get(OrderPayment, payment.id)
     assert persisted_payment is not None
     assert persisted_payment.refunded_amount == Decimal("100.00")
+
+
+def test_advance_allocation_rejects_wrong_customer_and_invalid_amounts(
+    db_session: Session,
+) -> None:
+    customer = Customer(name="Advance owner")
+    another_customer = Customer(name="Different customer")
+    db_session.add_all([customer, another_customer])
+    db_session.flush()
+
+    source_order = Order(
+        order_number="FINANCE-INT-003",
+        customer_id=customer.id,
+        total_amount=Decimal("10.00"),
+    )
+    small_order = Order(
+        order_number="FINANCE-INT-004",
+        customer_id=customer.id,
+        total_amount=Decimal("5.00"),
+    )
+    regular_order = Order(
+        order_number="FINANCE-INT-005",
+        customer_id=customer.id,
+        total_amount=Decimal("50.00"),
+    )
+    foreign_order = Order(
+        order_number="FINANCE-INT-006",
+        customer_id=another_customer.id,
+        total_amount=Decimal("50.00"),
+    )
+    db_session.add_all([source_order, small_order, regular_order, foreign_order])
+    db_session.flush()
+
+    payment = record_order_payment(
+        db_session,
+        order_id=source_order.id,
+        amount=Decimal("20.00"),
+        method="cash",
+    )
+    advance = db_session.scalar(
+        select(CustomerAdvance).where(
+            CustomerAdvance.source_order_payment_id == payment.id
+        )
+    )
+    assert advance is not None
+    assert advance.balance_amount == Decimal("10.00")
+
+    invalid_allocations = [
+        (foreign_order.id, Decimal("1.00"), "same customer"),
+        (regular_order.id, Decimal("11.00"), "available advance balance"),
+        (small_order.id, Decimal("6.00"), "order amount due"),
+    ]
+    for order_id, amount, message in invalid_allocations:
+        with pytest.raises(ValueError, match=message):
+            allocate_customer_advance(
+                db_session,
+                advance_id=advance.id,
+                order_id=order_id,
+                amount=amount,
+            )
+
+    assert advance.balance_amount == Decimal("10.00")
+    assert order_payment_summary(db_session, small_order.id)["applied_amount"] == Decimal(
+        "0.00"
+    )
+    assert order_payment_summary(db_session, regular_order.id)["applied_amount"] == Decimal(
+        "0.00"
+    )
+
+    refund_customer_advance(
+        db_session,
+        advance_id=advance.id,
+        amount=Decimal("10.00"),
+        reason="Return full unused advance",
+    )
+    assert advance.balance_amount == Decimal("0.00")
+
+    with pytest.raises(ValueError, match="available advance balance"):
+        refund_customer_advance(
+            db_session,
+            advance_id=advance.id,
+            amount=Decimal("0.01"),
+            reason="Attempt second refund",
+        )
+
+    assert advance.balance_amount == Decimal("0.00")
